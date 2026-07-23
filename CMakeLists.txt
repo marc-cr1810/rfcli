@@ -38,6 +38,13 @@ target_compile_options(thirdparty PRIVATE -w)
 
 add_executable(rfcli
     src/main.cpp
+    src/cli/args.cpp
+    src/cli/color.cpp
+    src/cli/commands.cpp
+    src/cli/diagnostics.cpp
+    src/cli/json_out.cpp
+    src/cli/parsers.cpp
+    src/cli/render.cpp
     src/clock_controller.cpp
     src/preset_table.cpp
     src/config.cpp
