@@ -5,7 +5,7 @@
 CC        ?= gcc
 CXX       ?= g++
 CFLAGS    ?= -O2 -g -Wall -Wextra
-CXXFLAGS  ?= -std=c++20 -O2 -g -Wall -Wextra -include limits
+CXXFLAGS  ?= -std=c++23 -O2 -g -Wall -Wextra -include limits
 CPPFLAGS  ?=
 LDFLAGS   ?=
 LIBS      ?=
@@ -145,5 +145,5 @@ help:
 	@echo "Build options:"
 	@echo "  USE_MOCK=1        - Build host mock version without RFSoC BSP (default: 0)"
 	@echo "  CXX=<compiler>    - C++ compiler (default: g++)"
-	@echo "  CXXFLAGS=<flags>  - C++ compiler flags (default: -std=c++20 -O2 -g -Wall -Wextra)"
+	@echo "  CXXFLAGS=<flags>  - C++ compiler flags (default: -std=c++23 -O2 -g -Wall -Wextra)"
 	@echo "  PREFIX=<path>     - Installation destination prefix (default: /usr/local)"

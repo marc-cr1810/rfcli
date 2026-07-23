@@ -4,6 +4,7 @@
 #include "rfcli/preset_table.hpp"
 #include "rfcli/rfdc_controller.hpp"
 
+#include <expected>
 #include <map>
 #include <optional>
 #include <string>
@@ -83,11 +84,11 @@ struct app_config_t
 };
 
 // Loads configuration from a specific JSON file path.
-auto load_config_file(const std::string& path) -> app_config_t;
+auto load_config_file(const std::string& path) -> std::expected<app_config_t, std::string>;
 
 // Resolves and loads configuration according to search hierarchy:
 // explicit_path -> RFCLI_CONFIG env -> ./rfcli.json -> ~/.config/rfcli/config.json -> /etc/rfcli/config.json
-auto load_default_config(const std::optional<std::string>& explicit_path = std::nullopt, std::string* resolved_path = nullptr) -> app_config_t;
+auto load_default_config(const std::optional<std::string>& explicit_path = std::nullopt, std::string* resolved_path = nullptr) -> std::expected<app_config_t, std::string>;
 
 // Applies configuration settings to the provided controllers.
 auto apply_config(const app_config_t& cfg, clock_controller_t* cc = nullptr, rfdc_controller_t* rc = nullptr, bool apply_clocks = true, bool apply_dc = true) -> void;

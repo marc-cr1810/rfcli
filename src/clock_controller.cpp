@@ -1,5 +1,7 @@
 #include "rfcli/clock_controller.hpp"
 
+#include <utility>
+
 namespace rfcli
 {
 
@@ -35,7 +37,7 @@ auto chip_name(chip_e c) -> const char*
   case chip_e::lmx2:
     return "lmx2";
   }
-  return "?";
+  std::unreachable();
 }
 
 auto chip_from_string(const std::string& s) -> std::optional<chip_e>
@@ -84,7 +86,7 @@ auto clock_controller_t::read_reg(chip_e chip, unsigned address) -> unsigned
 
 auto clock_controller_t::write_raw(chip_e chip, std::uint32_t word) -> void
 {
-  if (XRFClk_WriteReg(static_cast<unsigned>(chip), word) != XST_SUCCESS)
+  if (XRFClk_WriteReg(std::to_underlying(chip), word) != XST_SUCCESS)
   {
     throw rfclk_error_t(std::string("XRFClk_WriteReg failed for ") + chip_name(chip));
   }
@@ -93,7 +95,7 @@ auto clock_controller_t::write_raw(chip_e chip, std::uint32_t word) -> void
 auto clock_controller_t::read_raw(chip_e chip, std::uint32_t word) -> std::uint32_t
 {
   std::uint32_t data = word;
-  if (XRFClk_ReadReg(static_cast<unsigned>(chip), &data) != XST_SUCCESS)
+  if (XRFClk_ReadReg(std::to_underlying(chip), &data) != XST_SUCCESS)
   {
     throw rfclk_error_t(std::string("XRFClk_ReadReg failed for ") + chip_name(chip));
   }
@@ -102,7 +104,7 @@ auto clock_controller_t::read_raw(chip_e chip, std::uint32_t word) -> std::uint3
 
 auto clock_controller_t::set_one(chip_e chip, unsigned config_id) -> void
 {
-  if (XRFClk_SetConfigOnOneChipFromConfigId(static_cast<unsigned>(chip), config_id) != XST_SUCCESS)
+  if (XRFClk_SetConfigOnOneChipFromConfigId(std::to_underlying(chip), config_id) != XST_SUCCESS)
   {
     throw rfclk_error_t("failed to set config " + std::to_string(config_id) + " on " + chip_name(chip));
   }

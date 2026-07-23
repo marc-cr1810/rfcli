@@ -1,5 +1,6 @@
 #pragma once
 
+#include <expected>
 #include <optional>
 #include <string>
 #include <vector>
@@ -17,7 +18,7 @@ struct clock_preset_t
 };
 
 // Loads clock presets from a JSON configuration file.
-auto load_presets(const std::string& path) -> std::vector<clock_preset_t>;
+auto load_presets(const std::string& path) -> std::expected<std::vector<clock_preset_t>, std::string>;
 
 auto find_preset(const std::vector<clock_preset_t>& presets, const std::string& name) -> std::optional<clock_preset_t>;
 

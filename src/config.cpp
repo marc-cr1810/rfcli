@@ -1,9 +1,10 @@
 #include "rfcli/config.hpp"
 
 #include <cstdlib>
+#include <expected>
 #include <filesystem>
 #include <fstream>
-#include <iostream>
+#include <print>
 #include <rfl/json.hpp>
 #include <sstream>
 #include <stdexcept>
@@ -11,12 +12,12 @@
 namespace rfcli
 {
 
-auto load_config_file(const std::string& path) -> app_config_t
+auto load_config_file(const std::string& path) -> std::expected<app_config_t, std::string>
 {
   std::ifstream in(path);
   if (not in)
   {
-    throw std::runtime_error("could not open config file: " + path);
+    return std::unexpected("could not open config file: " + path);
   }
 
   std::stringstream buffer;
@@ -26,13 +27,13 @@ auto load_config_file(const std::string& path) -> app_config_t
   auto res = rfl::json::read<app_config_t>(content);
   if (not res)
   {
-    throw std::runtime_error("JSON parse error in " + path + ": " + res.error().what());
+    return std::unexpected("JSON parse error in " + path + ": " + res.error().what());
   }
 
   return res.value();
 }
 
-auto load_default_config(const std::optional<std::string>& explicit_path, std::string* resolved_path) -> app_config_t
+auto load_default_config(const std::optional<std::string>& explicit_path, std::string* resolved_path) -> std::expected<app_config_t, std::string>
 {
   if (explicit_path and not explicit_path->empty())
   {
@@ -104,7 +105,7 @@ auto apply_config(const app_config_t& cfg, clock_controller_t* cc, rfdc_controll
       if (it != cfg.clock->presets.end())
       {
         cc->set_all(it->second.lmk_index, it->second.lmx1_index, it->second.lmx2_index);
-        std::printf("applied clock preset '%s'\n", preset_name.c_str());
+        std::println("applied clock preset '{}'", preset_name);
       }
       else
       {
@@ -156,13 +157,13 @@ auto apply_config(const app_config_t& cfg, clock_controller_t* cc, rfdc_controll
       {
         unsigned ref_tile = cfg.dc->mts->adc_ref_tile.value_or(0);
         auto res = rc->run_mts(converter_type_e::adc, *cfg.dc->mts->adc_mask, ref_tile);
-        std::printf("ADC MTS sync: %s\n", res.ok ? "OK" : "FAILED");
+        std::println("ADC MTS sync: {}", res.ok ? "OK" : "FAILED");
       }
       if (cfg.dc->mts->dac_mask and *cfg.dc->mts->dac_mask != 0)
       {
         unsigned ref_tile = cfg.dc->mts->dac_ref_tile.value_or(0);
         auto res = rc->run_mts(converter_type_e::dac, *cfg.dc->mts->dac_mask, ref_tile);
-        std::printf("DAC MTS sync: %s\n", res.ok ? "OK" : "FAILED");
+        std::println("DAC MTS sync: {}", res.ok ? "OK" : "FAILED");
       }
     }
   }

@@ -3,7 +3,7 @@
 #include "rfcli/preset_table.hpp"
 #include "rfcli/rfdc_controller.hpp"
 #include <cassert>
-#include <cstdio>
+#include <print>
 
 namespace
 {
@@ -13,7 +13,9 @@ auto test_config() -> void
   rfcli::clock_controller_t cc(481);
   rfcli::rfdc_controller_t rc(0);
 
-  auto cfg = rfcli::load_config_file("rfcli.json");
+  auto cfg_res = rfcli::load_config_file("rfcli.json");
+  assert(cfg_res.has_value());
+  const auto& cfg = *cfg_res;
   assert(cfg.hardware.has_value());
   assert(cfg.hardware->gpio == 481);
   assert(cfg.hardware->device_id == 0);
@@ -35,7 +37,7 @@ auto test_config() -> void
   auto mixer_5800 = rc.get_mixer(rfcli::converter_type_e::adc, 3, 1);
   assert(mixer_5800.freq_mhz == 5800.00);
 
-  std::printf("app config loading & application (rfcli.json): OK\n");
+  std::println("app config loading & application (rfcli.json): OK");
 }
 
 auto test_rfdc() -> void
@@ -57,18 +59,18 @@ auto test_rfdc() -> void
     }
   }
   assert(enabled_count == 16);
-  std::printf("rfdc channel enumeration: OK (%u/%zu enabled)\n", enabled_count, channels.size());
+  std::println("rfdc channel enumeration: OK ({}/{} enabled)", enabled_count, channels.size());
 
   rc.set_nco_freq_mhz(rfcli::converter_type_e::adc, 0, 0, 245.76);
   auto mixer = rc.get_mixer(rfcli::converter_type_e::adc, 0, 0);
-  std::printf("rfdc adc[0][0] nco = %.2f MHz (expected 245.76)\n", mixer.freq_mhz);
+  std::println("rfdc adc[0][0] nco = {:.2f} MHz (expected 245.76)", mixer.freq_mhz);
   assert(mixer.freq_mhz == 245.76);
 
   rc.set_decimation(1, 0, 4);
   assert(rc.get_decimation(1, 0) == 4);
   rc.set_interpolation(2, 1, 8);
   assert(rc.get_interpolation(2, 1) == 8);
-  std::printf("rfdc decimation/interpolation round-trip: OK\n");
+  std::println("rfdc decimation/interpolation round-trip: OK");
 
   bool threw = false;
   try
@@ -80,13 +82,13 @@ auto test_rfdc() -> void
     threw = true;
   }
   assert(threw);
-  std::printf("rfdc rejects invalid decimation factor: OK\n");
+  std::println("rfdc rejects invalid decimation factor: OK");
 
   auto status_enabled = rc.get_block_status(rfcli::converter_type_e::dac, 0, 0);
   auto status_disabled = rc.get_block_status(rfcli::converter_type_e::dac, 0, 3);
   assert(status_enabled.data_path_clocks_ok == true);
   assert(status_disabled.data_path_clocks_ok == false);
-  std::printf("rfdc block status: OK\n");
+  std::println("rfdc block status: OK");
 
   assert(rc.get_pll_status(rfcli::converter_type_e::adc, 0).locked == false);
   rc.tile_startup(rfcli::converter_type_e::adc, 0);
@@ -100,7 +102,7 @@ auto test_rfdc() -> void
   }
   auto tile_statuses = rc.get_tile_status();
   assert(tile_statuses.size() == 8);
-  std::printf("rfdc tile lifecycle + pll + diagnostic tile status: OK\n");
+  std::println("rfdc tile lifecycle + pll + diagnostic tile status: OK");
 
   auto mts = rc.run_mts(rfcli::converter_type_e::dac, 0x3, 0);
   assert(mts.ok == true);
@@ -109,14 +111,14 @@ auto test_rfdc() -> void
   assert(rc.get_mts_enabled(rfcli::converter_type_e::dac, 2) == false);
   auto mts_empty = rc.run_mts(rfcli::converter_type_e::dac, 0x0, 0);
   assert(mts_empty.ok == false);
-  std::printf("rfdc mts sync: OK\n");
+  std::println("rfdc mts sync: OK");
 
   rc.set_nyquist_zone(rfcli::converter_type_e::adc, 0, 0, "even");
   assert(rc.get_nyquist_zone(rfcli::converter_type_e::adc, 0, 0) == "even");
   rc.set_qmc(rfcli::converter_type_e::adc, 0, 0, true, 1.05, true, -2.5, -4.0);
   auto qmc = rc.get_qmc(rfcli::converter_type_e::adc, 0, 0);
   assert(qmc.gain_enable and qmc.gain_factor == 1.05);
-  std::printf("rfdc nyquist/qmc round-trip: OK\n");
+  std::println("rfdc nyquist/qmc round-trip: OK");
 }
 
 } // namespace
@@ -131,16 +133,16 @@ int main()
   assert(cc.lmk_pll2_locked() == true);
   assert(cc.lmx_locked(rfcli::chip_e::lmx1) == true);
   assert(cc.lmx_locked(rfcli::chip_e::lmx2) == true);
-  std::printf("lock status after set_all: OK\n");
+  std::println("lock status after set_all: OK");
 
   cc.write_reg(rfcli::chip_e::lmx1, 0x2a, 0xbeef);
   unsigned v = cc.read_reg(rfcli::chip_e::lmx1, 0x2a);
-  std::printf("lmx1[0x2a] = 0x%04x (expected 0xbeef)\n", v);
+  std::println("lmx1[0x2a] = {:#06x} (expected 0xbeef)", v);
   assert(v == 0xbeef);
 
   cc.write_reg(rfcli::chip_e::lmk, 0x100, 0x7f);
   unsigned lv = cc.read_reg(rfcli::chip_e::lmk, 0x100);
-  std::printf("lmk[0x100] = 0x%02x (expected 0x7f)\n", lv);
+  std::println("lmk[0x100] = {:#04x} (expected 0x7f)", lv);
   assert(lv == 0x7f);
 
   cc.write_reg(rfcli::chip_e::lmk, 0x101, 0x1ff);
@@ -149,14 +151,16 @@ int main()
   test_rfdc();
   test_config();
 
-  auto presets = rfcli::load_presets("clocks.json");
+  auto presets_res = rfcli::load_presets("clocks.json");
+  assert(presets_res.has_value());
+  const auto& presets = *presets_res;
   assert(presets.size() == 2);
   auto p1 = rfcli::find_preset(presets, "adc_dac_491p52_mhz");
   assert(p1.has_value());
   assert(p1->lmk_id == 0 and p1->lmx1_id == 0 and p1->lmx2_id == 1);
   assert(p1->description == "491.52 MHz sampling clock reference for ADC and DAC tiles");
-  std::printf("clock preset table (JSON): OK\n");
+  std::println("clock preset table (JSON): OK");
 
-  std::printf("all self-test assertions passed\n");
+  std::println("all self-test assertions passed");
   return 0;
 }

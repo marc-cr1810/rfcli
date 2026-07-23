@@ -1,7 +1,8 @@
 #include "rfcli/rfdc_controller.hpp"
 
 #include <array>
-#include <cstdio>
+#include <print>
+#include <utility>
 
 namespace rfcli
 {
@@ -44,7 +45,7 @@ struct tile_state_t
 
 auto type_idx(converter_type_e t) -> unsigned
 {
-  return t == converter_type_e::adc ? 0 : 1;
+  return std::to_underlying(t);
 }
 
 auto validate_factor(unsigned factor) -> void
@@ -92,7 +93,7 @@ struct rfdc_controller_t::impl_t
 rfdc_controller_t::rfdc_controller_t(unsigned device_id)
   : m_impl(std::make_unique<impl_t>())
 {
-  std::fprintf(stderr, "[mock xrfdc] init (device_id=%u, ignored by the mock backend)\n", device_id);
+  std::println(stderr, "[mock xrfdc] init (device_id={}, ignored by the mock backend)", device_id);
 }
 
 rfdc_controller_t::~rfdc_controller_t() = default;
@@ -131,7 +132,7 @@ auto rfdc_controller_t::get_mixer(converter_type_e type, unsigned tile, unsigned
 auto rfdc_controller_t::set_nco_freq_mhz(converter_type_e type, unsigned tile, unsigned block, double freq_mhz) -> void
 {
   m_impl->channels[type_idx(type)][tile][block].freq_mhz = freq_mhz;
-  std::fprintf(stderr, "[mock xrfdc] set %s tile%u block%u NCO = %.4f MHz\n", type == converter_type_e::adc ? "adc" : "dac", tile, block, freq_mhz);
+  std::println(stderr, "[mock xrfdc] set {} tile{} block{} NCO = {:.4f} MHz", type == converter_type_e::adc ? "adc" : "dac", tile, block, freq_mhz);
 }
 
 auto rfdc_controller_t::get_decimation(unsigned tile, unsigned block) -> unsigned
@@ -245,7 +246,7 @@ auto rfdc_controller_t::configure_pll(converter_type_e type, unsigned tile, bool
   t.use_internal_pll = use_internal_pll;
   t.ref_clk_freq_mhz = ref_clk_freq_mhz;
   t.sample_rate_mhz = sample_rate_mhz;
-  std::fprintf(stderr, "[mock xrfdc] configure %s tile%u pll: %s ref=%.4f MHz rate=%.4f MHz\n", type == converter_type_e::adc ? "adc" : "dac", tile, use_internal_pll ? "internal" : "external", ref_clk_freq_mhz, sample_rate_mhz);
+  std::println(stderr, "[mock xrfdc] configure {} tile{} pll: {} ref={:.4f} MHz rate={:.4f} MHz", type == converter_type_e::adc ? "adc" : "dac", tile, use_internal_pll ? "internal" : "external", ref_clk_freq_mhz, sample_rate_mhz);
 }
 
 // --- Calibration / signal-integrity ---
@@ -416,7 +417,7 @@ auto rfdc_controller_t::run_mts(converter_type_e type, unsigned tiles_mask, unsi
       m_impl->tiles[type_idx(type)][i].mts_enabled = true;
     }
   }
-  std::fprintf(stderr, "[mock xrfdc] mts sync %s tiles_mask=0x%x ref_tile=%u -> OK\n", type == converter_type_e::adc ? "adc" : "dac", tiles_mask, ref_tile);
+  std::println(stderr, "[mock xrfdc] mts sync {} tiles_mask={:#x} ref_tile={} -> OK", type == converter_type_e::adc ? "adc" : "dac", tiles_mask, ref_tile);
   return result;
 }
 

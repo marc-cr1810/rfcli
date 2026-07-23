@@ -1,6 +1,6 @@
 #include <array>
 #include <cstdint>
-#include <cstdio>
+#include <print>
 #include <unordered_map>
 
 extern "C"
@@ -29,7 +29,7 @@ bool g_initialized = false;
 
 unsigned XRFClk_Init(unsigned GpioId)
 {
-  std::fprintf(stderr, "[mock xrfclk] init (gpio=%u, ignored by the mock backend)\n", GpioId);
+  std::println(stderr, "[mock xrfclk] init (gpio={}, ignored by the mock backend)", GpioId);
   g_initialized = true;
   return XST_SUCCESS;
 }
@@ -76,7 +76,7 @@ unsigned XRFClk_SetConfigOnOneChipFromConfigId(unsigned ChipId, unsigned ConfigI
   {
     return XST_FAILURE;
   }
-  std::fprintf(stderr, "[mock xrfclk] set chip %u to config id %u\n", ChipId, ConfigId);
+  std::println(stderr, "[mock xrfclk] set chip {} to config id {}", ChipId, ConfigId);
   g_chips[ChipId].configured = true;
   return XST_SUCCESS;
 }
@@ -87,7 +87,7 @@ unsigned XRFClk_SetConfigOnAllChipsFromConfigId(unsigned ConfigIdLmk, unsigned C
   {
     return XST_FAILURE;
   }
-  std::fprintf(stderr, "[mock xrfclk] set all: lmk=%u lmx1=%u lmx2=%u\n", ConfigIdLmk, ConfigIdLmx1, ConfigIdLmx2);
+  std::println(stderr, "[mock xrfclk] set all: lmk={} lmx1={} lmx2={}", ConfigIdLmk, ConfigIdLmx1, ConfigIdLmx2);
   for (auto& chip : g_chips)
   {
     chip.configured = true;

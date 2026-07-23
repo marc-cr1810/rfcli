@@ -11,12 +11,14 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <expected>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <memory>
 #include <optional>
+#include <print>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -205,18 +207,11 @@ auto print_status(clock_controller_t& cc, bool json_mode, color_t clr) -> void
 
   if (json_mode)
   {
-    std::printf("{\n");
-    std::printf("  \"lmk\": {\n");
-    std::printf("    \"pll1\": \"%s\",\n", lmk_p1 ? "locked" : "unlocked");
-    std::printf("    \"pll2\": \"%s\"\n", lmk_p2 ? "locked" : "unlocked");
-    std::printf("  },\n");
-    std::printf("  \"lmx1\": {\n");
-    std::printf("    \"pll\": \"%s\"\n", lmx1 ? "locked" : "unlocked");
-    std::printf("  },\n");
-    std::printf("  \"lmx2\": {\n");
-    std::printf("    \"pll\": \"%s\"\n", lmx2 ? "locked" : "unlocked");
-    std::printf("  }\n");
-    std::printf("}\n");
+    std::println("{{\n  \"lmk\": {{\n    \"pll1\": \"{}\",\n    \"pll2\": \"{}\"\n  }},\n  \"lmx1\": {{\n    \"pll\": \"{}\"\n  }},\n  \"lmx2\": {{\n    \"pll\": \"{}\"\n  }}\n}}",
+                 lmk_p1 ? "locked" : "unlocked",
+                 lmk_p2 ? "locked" : "unlocked",
+                 lmx1 ? "locked" : "unlocked",
+                 lmx2 ? "locked" : "unlocked");
     return;
   }
 
@@ -228,64 +223,64 @@ auto print_status(clock_controller_t& cc, bool json_mode, color_t clr) -> void
     return std::string(clr.bold_red()) + "[UNLOCKED]" + clr.reset();
   };
 
-  std::printf("%sCHIP    PLL STATUS%s\n", clr.bold_cyan(), clr.reset());
-  std::printf("lmk     PLL1: %s  PLL2: %s\n", badge_lock(lmk_p1).c_str(), badge_lock(lmk_p2).c_str());
-  std::printf("lmx1    %s\n", badge_lock(lmx1).c_str());
-  std::printf("lmx2    %s\n", badge_lock(lmx2).c_str());
+  std::println("{}CHIP    PLL STATUS{}", clr.bold_cyan(), clr.reset());
+  std::println("lmk     PLL1: {}  PLL2: {}", badge_lock(lmk_p1), badge_lock(lmk_p2));
+  std::println("lmx1    {}", badge_lock(lmx1));
+  std::println("lmx2    {}", badge_lock(lmx2));
 }
 
 auto print_mts_result(const rfcli::mts_result_t& r, unsigned tiles_mask, bool json_mode, color_t clr) -> void
 {
   if (json_mode)
   {
-    std::printf("{\n");
-    std::printf("  \"ok\": %s,\n", r.ok ? "true" : "false");
-    std::printf("  \"raw_status\": %u,\n", r.raw_status);
-    std::printf("  \"flag_names\": [");
+    std::println("{{");
+    std::println("  \"ok\": {},", r.ok ? "true" : "false");
+    std::println("  \"raw_status\": {},", r.raw_status);
+    std::print("  \"flag_names\": [");
     for (std::size_t i = 0; i < r.flag_names.size(); ++i)
     {
-      std::printf("%s\"%s\"", i > 0 ? ", " : "", json_escape(r.flag_names[i]).c_str());
+      std::print("{}\"{}\"", i > 0 ? ", " : "", json_escape(r.flag_names[i]));
     }
-    std::printf("],\n");
-    std::printf("  \"tiles\": [\n");
+    std::println("],");
+    std::println("  \"tiles\": [");
     bool first = true;
     for (unsigned i = 0; i < 4; ++i)
     {
       if ((tiles_mask >> i) & 1u)
       {
-        std::printf("%s    {\"tile\": %u, \"latency\": %d, \"offset\": %d}",
-                    first ? "" : ",\n", i, r.latency[i], r.offset[i]);
+        std::print("{}    {{\"tile\": {}, \"latency\": {}, \"offset\": {}}}",
+                   first ? "" : ",\n", i, r.latency[i], r.offset[i]);
         first = false;
       }
     }
-    std::printf("\n  ]\n");
-    std::printf("}\n");
+    std::println("\n  ]");
+    std::println("}}");
     return;
   }
 
-  std::printf("%sMTS Synchronization:%s %s%s%s (raw_status=0x%x)\n",
-              clr.bold_cyan(), clr.reset(),
-              r.ok ? clr.bold_green() : clr.bold_red(),
-              r.ok ? "[ OK ]" : "[FAILED]",
-              clr.reset(),
-              r.raw_status);
+  std::println("{}MTS Synchronization:{} {}{}{} (raw_status=0x{:x})",
+               clr.bold_cyan(), clr.reset(),
+               r.ok ? clr.bold_green() : clr.bold_red(),
+               r.ok ? "[ OK ]" : "[FAILED]",
+               clr.reset(),
+               r.raw_status);
   if (not r.flag_names.empty())
   {
-    std::printf("  %sflags:%s", clr.yellow(), clr.reset());
+    std::print("  {}flags:{}", clr.yellow(), clr.reset());
     for (const auto& f : r.flag_names)
     {
-      std::printf(" %s%s%s", clr.bold_yellow(), f.c_str(), clr.reset());
+      std::print(" {}{}{}", clr.bold_yellow(), f, clr.reset());
     }
-    std::printf("\n");
+    std::println();
   }
   for (unsigned i = 0; i < 4; ++i)
   {
     if ((tiles_mask >> i) & 1u)
     {
-      std::printf("  %stile%u:%s latency=%s%d%s offset=%s%d%s\n",
-                  clr.yellow(), i, clr.reset(),
-                  clr.white(), r.latency[i], clr.reset(),
-                  clr.white(), r.offset[i], clr.reset());
+      std::println("  {}tile{}:{} latency={}{}{} offset={}{}{}",
+                   clr.yellow(), i, clr.reset(),
+                   clr.white(), r.latency[i], clr.reset(),
+                   clr.white(), r.offset[i], clr.reset());
     }
   }
 }
@@ -365,30 +360,30 @@ auto print_check(color_t clr, const std::string& category, const std::string& it
   if (clr.enabled or not records)
   {
     // Print text output
-    std::printf("  ");
+    std::print("  ");
     if (status == 0)
     {
-      std::printf("[%sPASS%s] ", clr.bold_green(), clr.reset());
+      std::print("[{}PASS{}] ", clr.bold_green(), clr.reset());
     }
     else if (status == 1)
     {
-      std::printf("[%sWARN%s] ", clr.bold_yellow(), clr.reset());
+      std::print("[{}WARN{}] ", clr.bold_yellow(), clr.reset());
     }
     else if (status == 2)
     {
-      std::printf("[%sFAIL%s] ", clr.bold_red(), clr.reset());
+      std::print("[{}FAIL{}] ", clr.bold_red(), clr.reset());
     }
     else
     {
-      std::printf("[%sINFO%s] ", clr.dim(), clr.reset());
+      std::print("[{}INFO{}] ", clr.dim(), clr.reset());
     }
 
-    std::printf("%s%-12s%s %-28s", clr.bold_cyan(), category.c_str(), clr.reset(), item.c_str());
+    std::print("{}{: <12}{} {: <28}", clr.bold_cyan(), category, clr.reset(), item);
     if (not detail.empty())
     {
-      std::printf(" %s(%s)%s", clr.dim(), detail.c_str(), clr.reset());
+      std::print(" {}({}){}", clr.dim(), detail, clr.reset());
     }
-    std::printf("\n");
+    std::println();
   }
 }
 
@@ -402,7 +397,7 @@ auto run_diagnostic_checks(color_t clr, bool check_sys, bool check_clk, bool che
   {
     if (not json_mode)
     {
-      std::printf("%s--- System & Devicetree Diagnostics ---%s\n", clr.bold_magenta(), clr.reset());
+      std::println("{}--- System & Devicetree Diagnostics ---{}", clr.bold_magenta(), clr.reset());
     }
 
     // 1. FPGA Manager State
@@ -449,7 +444,7 @@ auto run_diagnostic_checks(color_t clr, bool check_sys, bool check_clk, bool che
     {
       for (const auto& entry : std::filesystem::directory_iterator("/dev", ec))
       {
-        if (entry.path().filename().string().rfind("uio", 0) == 0)
+        if (entry.path().filename().string().starts_with("uio"))
         {
           uio_count++;
         }
@@ -465,7 +460,7 @@ auto run_diagnostic_checks(color_t clr, bool check_sys, bool check_clk, bool che
     }
     if (not json_mode)
     {
-      std::printf("\n");
+      std::println();
     }
   }
 
@@ -473,7 +468,7 @@ auto run_diagnostic_checks(color_t clr, bool check_sys, bool check_clk, bool che
   {
     if (not json_mode)
     {
-      std::printf("%s--- Clock Subsystem (xrfclk) Diagnostics ---%s\n", clr.bold_magenta(), clr.reset());
+      std::println("{}--- Clock Subsystem (xrfclk) Diagnostics ---{}", clr.bold_magenta(), clr.reset());
     }
     try
     {
@@ -503,7 +498,7 @@ auto run_diagnostic_checks(color_t clr, bool check_sys, bool check_clk, bool che
     }
     if (not json_mode)
     {
-      std::printf("\n");
+      std::println();
     }
   }
 
@@ -511,7 +506,7 @@ auto run_diagnostic_checks(color_t clr, bool check_sys, bool check_clk, bool che
   {
     if (not json_mode)
     {
-      std::printf("%s--- RF Data Converter (xrfdc) Diagnostics ---%s\n", clr.bold_magenta(), clr.reset());
+      std::println("{}--- RF Data Converter (xrfdc) Diagnostics ---{}", clr.bold_magenta(), clr.reset());
     }
     try
     {
@@ -562,40 +557,40 @@ auto run_diagnostic_checks(color_t clr, bool check_sys, bool check_clk, bool che
     }
     if (not json_mode)
     {
-      std::printf("\n");
+      std::println();
     }
   }
 
   if (json_mode)
   {
-    std::printf("{\n");
-    std::printf("  \"summary\": {\n");
-    std::printf("    \"passed\": %d,\n", summary.passed);
-    std::printf("    \"warnings\": %d,\n", summary.warnings);
-    std::printf("    \"failed\": %d\n", summary.failed);
-    std::printf("  },\n");
-    std::printf("  \"checks\": [\n");
+    std::println("{{");
+    std::println("  \"summary\": {{");
+    std::println("    \"passed\": {},", summary.passed);
+    std::println("    \"warnings\": {},", summary.warnings);
+    std::println("    \"failed\": {}", summary.failed);
+    std::println("  }},");
+    std::println("  \"checks\": [");
     for (std::size_t i = 0; i < records.size(); ++i)
     {
       const auto& r = records[i];
       const char* status_str = (r.status == 0) ? "PASS" : (r.status == 1) ? "WARN" : (r.status == 2) ? "FAIL" : "INFO";
-      std::printf("    {\"category\": \"%s\", \"item\": \"%s\", \"status\": \"%s\", \"detail\": \"%s\"}%s\n",
-                  json_escape(r.category).c_str(),
-                  json_escape(r.item).c_str(),
-                  status_str,
-                  json_escape(r.detail).c_str(),
-                  i + 1 < records.size() ? "," : "");
+      std::println("    {{\"category\": \"{}\", \"item\": \"{}\", \"status\": \"{}\", \"detail\": \"{}\"}}{}",
+                   json_escape(r.category),
+                   json_escape(r.item),
+                   status_str,
+                   json_escape(r.detail),
+                   i + 1 < records.size() ? "," : "");
     }
-    std::printf("  ]\n");
-    std::printf("}\n");
+    std::println("  ]");
+    std::println("}}");
   }
   else
   {
-    std::printf("%sDiagnostic Summary:%s %s%d passed%s, %s%d warnings%s, %s%d failed%s\n",
-                clr.white(), clr.reset(),
-                clr.bold_green(), summary.passed, clr.reset(),
-                summary.warnings > 0 ? clr.bold_yellow() : clr.dim(), summary.warnings, clr.reset(),
-                summary.failed > 0 ? clr.bold_red() : clr.dim(), summary.failed, clr.reset());
+    std::println("{}Diagnostic Summary:{} {}{} passed{}, {}{} warnings{}, {}{} failed{}",
+                 clr.white(), clr.reset(),
+                 clr.bold_green(), summary.passed, clr.reset(),
+                 summary.warnings > 0 ? clr.bold_yellow() : clr.dim(), summary.warnings, clr.reset(),
+                 summary.failed > 0 ? clr.bold_red() : clr.dim(), summary.failed, clr.reset());
   }
 
   return summary.failed > 0 ? 1 : 0;
@@ -874,14 +869,12 @@ int main(int argc, char** argv)
     explicit_cfg = program.get<std::string>("--config");
   }
   rfcli::app_config_t cfg;
-  try
+  auto cfg_res = rfcli::load_default_config(explicit_cfg, &resolved_config_path);
+  if (not cfg_res)
   {
-    cfg = rfcli::load_default_config(explicit_cfg, &resolved_config_path);
+    fail("failed to load configuration: " + cfg_res.error());
   }
-  catch (const std::exception& e)
-  {
-    fail("failed to load configuration: " + std::string(e.what()));
-  }
+  cfg = std::move(*cfg_res);
 
   auto get_gpio_id = [&]() -> unsigned {
     if (clock_p.is_used("--gpio"))
@@ -930,7 +923,7 @@ int main(int argc, char** argv)
       clock_controller_t cc(gpio);
       rfdc_controller_t rc(dev_id);
       rfcli::apply_config(cfg, &cc, &rc, true, true);
-      std::printf("successfully applied configuration from %s\n", resolved_config_path.empty() ? "(in-memory defaults)" : resolved_config_path.c_str());
+      std::println("successfully applied configuration from {}", resolved_config_path.empty() ? "(in-memory defaults)" : resolved_config_path.c_str());
       return 0;
     }
     else if (program.is_subcommand_used("config"))
@@ -941,86 +934,86 @@ int main(int argc, char** argv)
 
         if (json_output)
         {
-          std::printf("{\n");
-          std::printf("  \"active_config_file\": %s,\n", resolved_config_path.empty() ? "null" : ("\"" + json_escape(resolved_config_path) + "\"").c_str());
+          std::println("{{");
+          std::println("  \"active_config_file\": {},", resolved_config_path.empty() ? "null" : ("\"" + json_escape(resolved_config_path) + "\""));
           if (cfg.hardware)
           {
-            std::printf("  \"hardware\": {\n");
-            std::printf("    \"gpio\": %s,\n", cfg.hardware->gpio ? std::to_string(*cfg.hardware->gpio).c_str() : "null");
-            std::printf("    \"device_id\": %s\n", cfg.hardware->device_id ? std::to_string(*cfg.hardware->device_id).c_str() : "null");
-            std::printf("  },\n");
+            std::println("  \"hardware\": {{");
+            std::println("    \"gpio\": {},", cfg.hardware->gpio ? std::to_string(*cfg.hardware->gpio) : "null");
+            std::println("    \"device_id\": {}", cfg.hardware->device_id ? std::to_string(*cfg.hardware->device_id) : "null");
+            std::println("  }},");
           }
           if (cfg.clock)
           {
-            std::printf("  \"clock\": {\n");
-            std::printf("    \"default_preset\": %s,\n", cfg.clock->default_preset ? ("\"" + json_escape(*cfg.clock->default_preset) + "\"").c_str() : "null");
-            std::printf("    \"presets_count\": %zu\n", cfg.clock->presets.size());
-            std::printf("  },\n");
+            std::println("  \"clock\": {{");
+            std::println("    \"default_preset\": {},", cfg.clock->default_preset ? ("\"" + json_escape(*cfg.clock->default_preset) + "\"") : "null");
+            std::println("    \"presets_count\": {}", cfg.clock->presets.size());
+            std::println("  }},");
           }
           if (cfg.dc)
           {
-            std::printf("  \"dc\": {\n");
-            std::printf("    \"tiles_count\": %zu\n", cfg.dc->tiles.size());
-            std::printf("  }\n");
+            std::println("  \"dc\": {{");
+            std::println("    \"tiles_count\": {}", cfg.dc->tiles.size());
+            std::println("  }}");
           }
-          std::printf("}\n");
+          std::println("}}");
           return 0;
         }
 
-        std::printf("%s=== Active Configuration ===%s\n", clr.bold_cyan(), clr.reset());
+        std::println("{}=== Active Configuration ==={}", clr.bold_cyan(), clr.reset());
         if (not resolved_config_path.empty())
         {
-          std::printf("%sActive Config File:%s %s%s%s\n", clr.bold_yellow(), clr.reset(), clr.white(), resolved_config_path.c_str(), clr.reset());
+          std::println("{}Active Config File:{} {}{}{}", clr.bold_yellow(), clr.reset(), clr.white(), resolved_config_path, clr.reset());
         }
         else
         {
-          std::printf("%sActive Config File:%s %s(using internal defaults)%s\n", clr.bold_yellow(), clr.reset(), clr.dim(), clr.reset());
+          std::println("{}Active Config File:{} {}(using internal defaults){}", clr.bold_yellow(), clr.reset(), clr.dim(), clr.reset());
         }
         if (cfg.hardware)
         {
           if (cfg.hardware->gpio)
           {
-            std::printf("  %shardware.gpio:%s %s%u%s\n", clr.cyan(), clr.reset(), clr.yellow(), *cfg.hardware->gpio, clr.reset());
+            std::println("  {}hardware.gpio:{} {}{}{}", clr.cyan(), clr.reset(), clr.yellow(), *cfg.hardware->gpio, clr.reset());
           }
           if (cfg.hardware->device_id)
           {
-            std::printf("  %shardware.device_id:%s %s%u%s\n", clr.cyan(), clr.reset(), clr.yellow(), *cfg.hardware->device_id, clr.reset());
+            std::println("  {}hardware.device_id:{} {}{}{}", clr.cyan(), clr.reset(), clr.yellow(), *cfg.hardware->device_id, clr.reset());
           }
         }
         if (cfg.clock and cfg.clock->default_preset)
         {
-          std::printf("  %sclock.default_preset:%s %s%s%s\n", clr.cyan(), clr.reset(), clr.yellow(), cfg.clock->default_preset->c_str(), clr.reset());
+          std::println("  {}clock.default_preset:{} {}{}{}", clr.cyan(), clr.reset(), clr.yellow(), *cfg.clock->default_preset, clr.reset());
         }
         if (cfg.clock)
         {
-          std::printf("  %sclock.presets:%s %s%zu presets loaded%s\n", clr.cyan(), clr.reset(), clr.yellow(), cfg.clock->presets.size(), clr.reset());
+          std::println("  {}clock.presets:{} {}{} presets loaded{}", clr.cyan(), clr.reset(), clr.yellow(), cfg.clock->presets.size(), clr.reset());
           if (detailed)
           {
             for (const auto& [name, p] : cfg.clock->presets)
             {
               if (p.description)
               {
-                std::printf("    %s%s%s: lmk=%s%u%s lmx1=%s%u%s lmx2=%s%u%s %s(%s)%s\n",
-                            clr.bold_yellow(), name.c_str(), clr.reset(),
-                            clr.green(), p.lmk_index, clr.reset(),
-                            clr.green(), p.lmx1_index, clr.reset(),
-                            clr.green(), p.lmx2_index, clr.reset(),
-                            clr.dim(), p.description->c_str(), clr.reset());
+                std::println("    {}{}{}: lmk={}{}{} lmx1={}{}{} lmx2={}{}{} {}({}){}",
+                             clr.bold_yellow(), name, clr.reset(),
+                             clr.green(), p.lmk_index, clr.reset(),
+                             clr.green(), p.lmx1_index, clr.reset(),
+                             clr.green(), p.lmx2_index, clr.reset(),
+                             clr.dim(), *p.description, clr.reset());
               }
               else
               {
-                std::printf("    %s%s%s: lmk=%s%u%s lmx1=%s%u%s lmx2=%s%u%s\n",
-                            clr.bold_yellow(), name.c_str(), clr.reset(),
-                            clr.green(), p.lmk_index, clr.reset(),
-                            clr.green(), p.lmx1_index, clr.reset(),
-                            clr.green(), p.lmx2_index, clr.reset());
+                std::println("    {}{}{}: lmk={}{}{} lmx1={}{}{} lmx2={}{}{}",
+                             clr.bold_yellow(), name, clr.reset(),
+                             clr.green(), p.lmk_index, clr.reset(),
+                             clr.green(), p.lmx1_index, clr.reset(),
+                             clr.green(), p.lmx2_index, clr.reset());
               }
             }
           }
         }
         if (cfg.dc)
         {
-          std::printf("  %sdc.tiles:%s %s%zu tiles configured%s\n", clr.cyan(), clr.reset(), clr.yellow(), cfg.dc->tiles.size(), clr.reset());
+          std::println("  {}dc.tiles:{} {}{} tiles configured{}", clr.cyan(), clr.reset(), clr.yellow(), cfg.dc->tiles.size(), clr.reset());
           if (detailed)
           {
             for (const auto& t : cfg.dc->tiles)
@@ -1030,63 +1023,63 @@ int main(int argc, char** argv)
               const char* tile_color = (t.type == "adc") ? clr.bold_green() : clr.bold_magenta();
               if (t.description)
               {
-                std::printf("    %s%s tile%u%s %s(%s)%s:\n", tile_color, type_upper.c_str(), t.tile, clr.reset(), clr.dim(), t.description->c_str(), clr.reset());
+                std::println("    {}{} tile{} {} {}({}){}:", tile_color, type_upper, t.tile, clr.reset(), clr.dim(), *t.description, clr.reset());
               }
               else
               {
-                std::printf("    %s%s tile%u%s:\n", tile_color, type_upper.c_str(), t.tile, clr.reset());
+                std::println("    {}{} tile{}{}:", tile_color, type_upper, t.tile, clr.reset());
               }
               if (t.pll)
               {
-                std::printf("      %spll:%s source=%s%s%s ref_clk=%s%.2f%s MHz sample_rate=%s%.2f%s MHz\n",
-                            clr.yellow(), clr.reset(),
-                            clr.white(), t.pll->source.c_str(), clr.reset(),
-                            clr.white(), t.pll->ref_clk_mhz, clr.reset(),
-                            clr.white(), t.pll->sample_rate_mhz, clr.reset());
+                std::println("      {}pll:{} source={}{}{} ref_clk={}{:.2f}{} MHz sample_rate={}{:.2f}{} MHz",
+                             clr.yellow(), clr.reset(),
+                             clr.white(), t.pll->source, clr.reset(),
+                             clr.white(), t.pll->ref_clk_mhz, clr.reset(),
+                             clr.white(), t.pll->sample_rate_mhz, clr.reset());
               }
               for (const auto& b : t.blocks)
               {
                 if (b.description)
                 {
-                  std::printf("      %sblock%u%s %s(%s)%s:", clr.yellow(), b.block, clr.reset(), clr.dim(), b.description->c_str(), clr.reset());
+                  std::print("      {}block{} {} {}({}){}:", clr.yellow(), b.block, clr.reset(), clr.dim(), *b.description, clr.reset());
                 }
                 else
                 {
-                  std::printf("      %sblock%u%s:", clr.yellow(), b.block, clr.reset());
+                  std::print("      {}block{}{}:", clr.yellow(), b.block, clr.reset());
                 }
                 if (b.nco_freq_mhz)
                 {
-                  std::printf(" nco_freq=%s%.2f%s MHz", clr.white(), *b.nco_freq_mhz, clr.reset());
+                  std::print(" nco_freq={}{:.2f}{} MHz", clr.white(), *b.nco_freq_mhz, clr.reset());
                 }
                 if (b.decimation)
                 {
-                  std::printf(" decimation=%s%u%s", clr.white(), *b.decimation, clr.reset());
+                  std::print(" decimation={}{}{}", clr.white(), *b.decimation, clr.reset());
                 }
                 if (b.interpolation)
                 {
-                  std::printf(" interpolation=%s%u%s", clr.white(), *b.interpolation, clr.reset());
+                  std::print(" interpolation={}{}{}", clr.white(), *b.interpolation, clr.reset());
                 }
                 if (b.nyquist_zone)
                 {
-                  std::printf(" nyquist_zone=%s%s%s", clr.white(), b.nyquist_zone->c_str(), clr.reset());
+                  std::print(" nyquist_zone={}{}{}", clr.white(), *b.nyquist_zone, clr.reset());
                 }
                 if (b.inv_sinc)
                 {
-                  std::printf(" inv_sinc=%s%u%s", clr.white(), *b.inv_sinc, clr.reset());
+                  std::print(" inv_sinc={}{}{}", clr.white(), *b.inv_sinc, clr.reset());
                 }
-                std::printf("\n");
+                std::println();
               }
             }
             if (cfg.dc->mts)
             {
-              std::printf("  %sdc.mts:%s\n", clr.cyan(), clr.reset());
+              std::println("  {}dc.mts:{}", clr.cyan(), clr.reset());
               if (cfg.dc->mts->adc_mask)
               {
-                std::printf("    adc_mask: %s0x%x%s %s(ref_tile: %u)%s\n", clr.white(), *cfg.dc->mts->adc_mask, clr.reset(), clr.dim(), cfg.dc->mts->adc_ref_tile.value_or(0), clr.reset());
+                std::println("    adc_mask: {}0x{:x}{} {}(ref_tile: {}){}", clr.white(), *cfg.dc->mts->adc_mask, clr.reset(), clr.dim(), cfg.dc->mts->adc_ref_tile.value_or(0), clr.reset());
               }
               if (cfg.dc->mts->dac_mask)
               {
-                std::printf("    dac_mask: %s0x%x%s %s(ref_tile: %u)%s\n", clr.white(), *cfg.dc->mts->dac_mask, clr.reset(), clr.dim(), cfg.dc->mts->dac_ref_tile.value_or(0), clr.reset());
+                std::println("    dac_mask: {}0x{:x}{} {}(ref_tile: {}){}", clr.white(), *cfg.dc->mts->dac_mask, clr.reset(), clr.dim(), cfg.dc->mts->dac_ref_tile.value_or(0), clr.reset());
               }
             }
           }
@@ -1118,7 +1111,7 @@ int main(int argc, char** argv)
           print_status(cc, json_output, clr);
           if (not json_output)
           {
-            std::printf("-----------------------------------\n");
+            std::println("-----------------------------------");
           }
           std::fflush(stdout);
           std::this_thread::sleep_for(std::chrono::milliseconds(interval_ms));
@@ -1130,14 +1123,14 @@ int main(int argc, char** argv)
         unsigned data = cc.read_reg(chip, read_p.get<unsigned>("addr_hex"));
         if (json_output)
         {
-          std::printf("{\"chip\": \"%s\", \"addr\": \"0x%x\", \"data\": \"0x%04x\", \"value\": %u}\n",
-                      read_p.get<std::string>("chip").c_str(),
-                      read_p.get<unsigned>("addr_hex"),
-                      data, data);
+          std::println("{{\"chip\": \"{}\", \"addr\": \"0x{:x}\", \"data\": \"0x{:04x}\", \"value\": {}}}",
+                       read_p.get<std::string>("chip"),
+                       read_p.get<unsigned>("addr_hex"),
+                       data, data);
         }
         else
         {
-          std::printf("0x%04x\n", data);
+          std::println("0x{:04x}", data);
         }
       }
       else if (clock_p.is_subcommand_used("write"))
@@ -1161,7 +1154,12 @@ int main(int argc, char** argv)
           std::vector<rfcli::clock_preset_t> presets;
           if (preset_list_p.is_used("--file"))
           {
-            presets = rfcli::load_presets(preset_list_p.get<std::string>("--file"));
+            auto presets_res = rfcli::load_presets(preset_list_p.get<std::string>("--file"));
+            if (not presets_res)
+            {
+              fail(presets_res.error());
+            }
+            presets = std::move(*presets_res);
           }
           else if (cfg.clock and not cfg.clock->presets.empty())
           {
@@ -1177,32 +1175,32 @@ int main(int argc, char** argv)
 
           if (json_output)
           {
-            std::printf("[\n");
+            std::println("[");
             for (std::size_t i = 0; i < presets.size(); ++i)
             {
               const auto& p = presets[i];
-              std::printf("  {\n");
-              std::printf("    \"name\": \"%s\",\n", json_escape(p.name).c_str());
-              std::printf("    \"lmk\": %u,\n", p.lmk_id);
-              std::printf("    \"lmx1\": %u,\n", p.lmx1_id);
-              std::printf("    \"lmx2\": %u,\n", p.lmx2_id);
-              std::printf("    \"description\": \"%s\"\n", json_escape(p.description).c_str());
-              std::printf("  }%s\n", i + 1 < presets.size() ? "," : "");
+              std::println("  {{");
+              std::println("    \"name\": \"{}\",", json_escape(p.name));
+              std::println("    \"lmk\": {},", p.lmk_id);
+              std::println("    \"lmx1\": {},", p.lmx1_id);
+              std::println("    \"lmx2\": {},", p.lmx2_id);
+              std::println("    \"description\": \"{}\"", json_escape(p.description));
+              std::println("  }}{}", i + 1 < presets.size() ? "," : "");
             }
-            std::printf("]\n");
+            std::println("]");
           }
           else
           {
-            std::printf("%s%-26s %-5s %-5s %-5s %s%s\n",
-                        clr.bold_cyan(), "PRESET NAME", "LMK", "LMX1", "LMX2", "DESCRIPTION", clr.reset());
+            std::println("{}{: <26} {: <5} {: <5} {: <5} {}{}",
+                         clr.bold_cyan(), "PRESET NAME", "LMK", "LMX1", "LMX2", "DESCRIPTION", clr.reset());
             for (const auto& p : presets)
             {
-              std::printf("%s%-26s%s %s%-5u%s %s%-5u%s %s%-5u%s %s%s%s\n",
-                          clr.bold_yellow(), p.name.c_str(), clr.reset(),
-                          clr.green(), p.lmk_id, clr.reset(),
-                          clr.green(), p.lmx1_id, clr.reset(),
-                          clr.green(), p.lmx2_id, clr.reset(),
-                          clr.dim(), p.description.c_str(), clr.reset());
+              std::println("{}{: <26}{} {}{: <5}{} {}{: <5}{} {}{: <5}{} {}{}{}",
+                           clr.bold_yellow(), p.name, clr.reset(),
+                           clr.green(), p.lmk_id, clr.reset(),
+                           clr.green(), p.lmx1_id, clr.reset(),
+                           clr.green(), p.lmx2_id, clr.reset(),
+                           clr.dim(), p.description, clr.reset());
             }
           }
         }
@@ -1213,7 +1211,12 @@ int main(int argc, char** argv)
           if (preset_apply_p.is_used("--file"))
           {
             source = preset_apply_p.get<std::string>("--file");
-            presets = rfcli::load_presets(source);
+            auto presets_res = rfcli::load_presets(source);
+            if (not presets_res)
+            {
+              fail(presets_res.error());
+            }
+            presets = std::move(*presets_res);
           }
           else if (cfg.clock and not cfg.clock->presets.empty())
           {
@@ -1233,7 +1236,7 @@ int main(int argc, char** argv)
             fail("no preset named '" + preset_apply_p.get<std::string>("name") + "' in " + source);
           }
           cc.set_all(p->lmk_id, p->lmx1_id, p->lmx2_id);
-          std::printf("applied preset '%s'\n", p->name.c_str());
+          std::println("applied preset '{}'", p->name);
         }
         else
         {
@@ -1260,7 +1263,7 @@ int main(int argc, char** argv)
       else if (dc_p.is_subcommand_used("apply"))
       {
         rfcli::apply_config(cfg, nullptr, &rc, false, true);
-        std::printf("successfully applied RFdc configuration from %s\n", resolved_config_path.empty() ? "(in-memory defaults)" : resolved_config_path.c_str());
+        std::println("successfully applied RFdc configuration from {}", resolved_config_path.empty() ? "(in-memory defaults)" : resolved_config_path);
       }
       else if (dc_p.is_subcommand_used("channels"))
       {
@@ -1277,45 +1280,45 @@ int main(int argc, char** argv)
 
         if (json_output)
         {
-          std::printf("{\n");
-          std::printf("  \"summary\": {\n");
-          std::printf("    \"adc_enabled\": %u,\n", adc_enabled);
-          std::printf("    \"adc_total\": %u,\n", adc_total);
-          std::printf("    \"dac_enabled\": %u,\n", dac_enabled);
-          std::printf("    \"dac_total\": %u\n", dac_total);
-          std::printf("  },\n");
-          std::printf("  \"channels\": [\n");
+          std::println("{{");
+          std::println("  \"summary\": {{");
+          std::println("    \"adc_enabled\": {},", adc_enabled);
+          std::println("    \"adc_total\": {},", adc_total);
+          std::println("    \"dac_enabled\": {},", dac_enabled);
+          std::println("    \"dac_total\": {}", dac_total);
+          std::println("  }},");
+          std::println("  \"channels\": [");
           for (std::size_t i = 0; i < channels.size(); ++i)
           {
             const auto& c = channels[i];
-            std::printf("    {\"type\": \"%s\", \"tile\": %u, \"block\": %u, \"enabled\": %s}%s\n",
-                        c.type == converter_type_e::adc ? "adc" : "dac",
-                        c.tile, c.block,
-                        c.enabled ? "true" : "false",
-                        i + 1 < channels.size() ? "," : "");
+            std::println("    {{\"type\": \"{}\", \"tile\": {}, \"block\": {}, \"enabled\": {}}}{}",
+                         c.type == converter_type_e::adc ? "adc" : "dac",
+                         c.tile, c.block,
+                         c.enabled ? "true" : "false",
+                         i + 1 < channels.size() ? "," : "");
           }
-          std::printf("  ]\n");
-          std::printf("}\n");
+          std::println("  ]");
+          std::println("}}");
         }
         else
         {
-          std::printf("%s%-5s %-5s %-6s %s%s\n",
-                      clr.bold_cyan(), "TYPE", "TILE", "BLOCK", "STATUS", clr.reset());
+          std::println("{}{: <5} {: <5} {: <6} {}{}",
+                       clr.bold_cyan(), "TYPE", "TILE", "BLOCK", "STATUS", clr.reset());
           for (const auto& c : channels)
           {
             const char* type_color = c.type == converter_type_e::adc ? clr.bold_green() : clr.bold_magenta();
             const char* type_name = c.type == converter_type_e::adc ? "ADC" : "DAC";
             const char* status_str = c.enabled ? "enabled" : "disabled";
             const char* status_color = c.enabled ? clr.green() : clr.dim();
-            std::printf("%s%-5s%s %-5u %-6u %s%s%s\n",
-                        type_color, type_name, clr.reset(),
-                        c.tile, c.block,
-                        status_color, status_str, clr.reset());
+            std::println("{}{: <5}{} {: <5} {: <6} {}{}{}",
+                         type_color, type_name, clr.reset(),
+                         c.tile, c.block,
+                         status_color, status_str, clr.reset());
           }
-          std::printf("-----------------------------------\n");
-          std::printf("%sADC:%s %s%u of %u slots enabled%s  |  %sDAC:%s %s%u of %u slots enabled%s\n",
-                      clr.bold_green(), clr.reset(), clr.yellow(), adc_enabled, adc_total, clr.reset(),
-                      clr.bold_magenta(), clr.reset(), clr.yellow(), dac_enabled, dac_total, clr.reset());
+          std::println("-----------------------------------");
+          std::println("{}ADC:{} {}{} of {} slots enabled{}  |  {}DAC:{} {}{} of {} slots enabled{}",
+                       clr.bold_green(), clr.reset(), clr.yellow(), adc_enabled, adc_total, clr.reset(),
+                       clr.bold_magenta(), clr.reset(), clr.yellow(), dac_enabled, dac_total, clr.reset());
         }
       }
       else if (dc_p.is_subcommand_used("tile-status"))
@@ -1323,27 +1326,27 @@ int main(int argc, char** argv)
         auto statuses = rc.get_tile_status();
         if (json_output)
         {
-          std::printf("[\n");
+          std::println("[");
           for (std::size_t i = 0; i < statuses.size(); ++i)
           {
             const auto& t = statuses[i];
-            std::printf("  {\n");
-            std::printf("    \"type\": \"%s\",\n", t.type == converter_type_e::adc ? "adc" : "dac");
-            std::printf("    \"tile\": %u,\n", t.tile);
-            std::printf("    \"enabled\": %s,\n", t.enabled ? "true" : "false");
-            std::printf("    \"tile_state\": %u,\n", t.tile_state);
-            std::printf("    \"block_status_mask\": %u,\n", t.block_status_mask);
-            std::printf("    \"power_up_state\": %u,\n", t.power_up_state);
-            std::printf("    \"pll_state\": %u,\n", t.pll_state);
-            std::printf("    \"pll_locked\": %s\n", t.pll_state == 1 ? "true" : "false");
-            std::printf("  }%s\n", i + 1 < statuses.size() ? "," : "");
+            std::println("  {{");
+            std::println("    \"type\": \"{}\",", t.type == converter_type_e::adc ? "adc" : "dac");
+            std::println("    \"tile\": {},", t.tile);
+            std::println("    \"enabled\": {},", t.enabled ? "true" : "false");
+            std::println("    \"tile_state\": {},", t.tile_state);
+            std::println("    \"block_status_mask\": {},", t.block_status_mask);
+            std::println("    \"power_up_state\": {},", t.power_up_state);
+            std::println("    \"pll_state\": {},", t.pll_state);
+            std::println("    \"pll_locked\": {}", t.pll_state == 1 ? "true" : "false");
+            std::println("  }}{}", i + 1 < statuses.size() ? "," : "");
           }
-          std::printf("]\n");
+          std::println("]");
         }
         else
         {
-          std::printf("%s%-5s %-5s %-8s %-8s %-11s %-10s %s%s\n",
-                      clr.bold_cyan(), "TYPE", "TILE", "ENABLED", "STATE", "BLOCK MASK", "POWER UP", "PLL", clr.reset());
+          std::println("{}{: <5} {: <5} {: <8} {: <8} {: <11} {: <10} {}{}",
+                       clr.bold_cyan(), "TYPE", "TILE", "ENABLED", "STATE", "BLOCK MASK", "POWER UP", "PLL", clr.reset());
           for (const auto& t : statuses)
           {
             const char* type_color = t.type == converter_type_e::adc ? clr.bold_green() : clr.bold_magenta();
@@ -1351,14 +1354,14 @@ int main(int argc, char** argv)
             const char* en_color = t.enabled ? clr.green() : clr.dim();
             const char* pll_badge = t.pll_state == 1 ? "LOCKED" : "UNLOCKED";
             const char* pll_color = t.pll_state == 1 ? clr.green() : clr.bold_red();
-            std::printf("%s%-5s%s %-5u %s%-8s%s %s%-8u%s %s0x%-9x%s %s%-10u%s %s%s%s\n",
-                        type_color, type_name, clr.reset(),
-                        t.tile,
-                        en_color, t.enabled ? "yes" : "no", clr.reset(),
-                        clr.white(), t.tile_state, clr.reset(),
-                        clr.white(), t.block_status_mask, clr.reset(),
-                        clr.white(), t.power_up_state, clr.reset(),
-                        pll_color, pll_badge, clr.reset());
+            std::println("{}{: <5}{} {: <5} {}{: <8}{} {}{: <8}{} {}0x{: <9x}{} {}{: <10}{} {}{}{}",
+                         type_color, type_name, clr.reset(),
+                         t.tile,
+                         en_color, t.enabled ? "yes" : "no", clr.reset(),
+                         clr.white(), t.tile_state, clr.reset(),
+                         clr.white(), t.block_status_mask, clr.reset(),
+                         clr.white(), t.power_up_state, clr.reset(),
+                         pll_color, pll_badge, clr.reset());
           }
         }
       }
@@ -1371,22 +1374,20 @@ int main(int argc, char** argv)
 
         if (json_output)
         {
-          std::printf("{\n");
-          std::printf("  \"type\": \"%s\",\n", type == converter_type_e::adc ? "adc" : "dac");
-          std::printf("  \"tile\": %u,\n", tile);
-          std::printf("  \"block\": %u,\n", block);
-          std::printf("  \"data_path_clocks_ok\": %s,\n", s.data_path_clocks_ok ? "true" : "false");
-          std::printf("  \"fifo_enabled\": %s,\n", s.fifo_enabled ? "true" : "false");
-          std::printf("  \"fifo_flags_asserted\": %s\n", s.fifo_flags_asserted ? "true" : "false");
-          std::printf("}\n");
+          std::println("{{\n  \"type\": \"{}\",\n  \"tile\": {},\n  \"block\": {},\n  \"data_path_clocks_ok\": {},\n  \"fifo_enabled\": {},\n  \"fifo_flags_asserted\": {}\n}}",
+                       type == converter_type_e::adc ? "adc" : "dac",
+                       tile, block,
+                       s.data_path_clocks_ok ? "true" : "false",
+                       s.fifo_enabled ? "true" : "false",
+                       s.fifo_flags_asserted ? "true" : "false");
         }
         else
         {
           const char* type_str = (type == converter_type_e::adc) ? "ADC" : "DAC";
-          std::printf("%sBlock Status (%s Tile %u Block %u):%s\n", clr.bold_cyan(), type_str, tile, block, clr.reset());
-          std::printf("  Data Path Clocks: %s%s%s\n", s.data_path_clocks_ok ? clr.bold_green() : clr.bold_red(), s.data_path_clocks_ok ? "[ OK ]" : "[FAIL]", clr.reset());
-          std::printf("  FIFO Enabled:     %s%s%s\n", s.fifo_enabled ? clr.green() : clr.dim(), s.fifo_enabled ? "[ YES ]" : "[ NO ]", clr.reset());
-          std::printf("  FIFO Flags:       %s%s%s\n", s.fifo_flags_asserted ? clr.bold_red() : clr.green(), s.fifo_flags_asserted ? "[ALERT]" : "[ OK ]", clr.reset());
+          std::println("{}Block Status ({} Tile {} Block {}):{}", clr.bold_cyan(), type_str, tile, block, clr.reset());
+          std::println("  Data Path Clocks: {}{}{}", s.data_path_clocks_ok ? clr.bold_green() : clr.bold_red(), s.data_path_clocks_ok ? "[ OK ]" : "[FAIL]", clr.reset());
+          std::println("  FIFO Enabled:     {}{}{}", s.fifo_enabled ? clr.green() : clr.dim(), s.fifo_enabled ? "[ YES ]" : "[ NO ]", clr.reset());
+          std::println("  FIFO Flags:       {}{}{}", s.fifo_flags_asserted ? clr.bold_red() : clr.green(), s.fifo_flags_asserted ? "[ALERT]" : "[ OK ]", clr.reset());
         }
       }
       else if (dc_p.is_subcommand_used(startup_p) || dc_p.is_subcommand_used(shutdown_p) || dc_p.is_subcommand_used(reset_p))
@@ -1423,29 +1424,28 @@ int main(int argc, char** argv)
           auto config = rc.get_pll_config(type, tile);
           if (json_output)
           {
-            std::printf("{\n");
-            std::printf("  \"type\": \"%s\",\n", type == converter_type_e::adc ? "adc" : "dac");
-            std::printf("  \"tile\": %u,\n", tile);
-            std::printf("  \"locked\": %s,\n", status.locked ? "true" : "false");
-            std::printf("  \"source\": \"%s\",\n", status.using_internal_pll ? "internal" : "external");
-            std::printf("  \"ref_clk_mhz\": %.6f,\n", config.ref_clk_freq_mhz);
-            std::printf("  \"sample_rate_mhz\": %.6f,\n", config.sample_rate_mhz);
-            std::printf("  \"ref_div\": %u,\n", config.ref_clk_divider);
-            std::printf("  \"fb_div\": %u,\n", config.feedback_divider);
-            std::printf("  \"out_div\": %u\n", config.output_divider);
-            std::printf("}\n");
+            std::println("{{\n  \"type\": \"{}\",\n  \"tile\": {},\n  \"locked\": {},\n  \"source\": \"{}\",\n  \"ref_clk_mhz\": {:.6f},\n  \"sample_rate_mhz\": {:.6f},\n  \"ref_div\": {},\n  \"fb_div\": {},\n  \"out_div\": {}\n}}",
+                         type == converter_type_e::adc ? "adc" : "dac",
+                         tile,
+                         status.locked ? "true" : "false",
+                         status.using_internal_pll ? "internal" : "external",
+                         config.ref_clk_freq_mhz,
+                         config.sample_rate_mhz,
+                         config.ref_clk_divider,
+                         config.feedback_divider,
+                         config.output_divider);
           }
           else
           {
             const char* type_str = (type == converter_type_e::adc) ? "ADC" : "DAC";
-            std::printf("%sPLL Status (%s Tile %u):%s\n", clr.bold_cyan(), type_str, tile, clr.reset());
-            std::printf("  Lock Status:   %s%s%s\n", status.locked ? clr.bold_green() : clr.bold_red(), status.locked ? "[ LOCKED ]" : "[UNLOCKED]", clr.reset());
-            std::printf("  Clock Source:  %s%s%s\n", clr.yellow(), status.using_internal_pll ? "internal" : "external", clr.reset());
-            std::printf("  Ref Clock:     %s%.6f MHz%s\n", clr.white(), config.ref_clk_freq_mhz, clr.reset());
-            std::printf("  Sample Rate:   %s%.6f MHz%s\n", clr.white(), config.sample_rate_mhz, clr.reset());
-            std::printf("  Ref Divider:   %s%u%s\n", clr.white(), config.ref_clk_divider, clr.reset());
-            std::printf("  FB Divider:    %s%u%s\n", clr.white(), config.feedback_divider, clr.reset());
-            std::printf("  Out Divider:   %s%u%s\n", clr.white(), config.output_divider, clr.reset());
+            std::println("{}PLL Status ({} Tile {}):{}", clr.bold_cyan(), type_str, tile, clr.reset());
+            std::println("  Lock Status:   {}{}{}", status.locked ? clr.bold_green() : clr.bold_red(), status.locked ? "[ LOCKED ]" : "[UNLOCKED]", clr.reset());
+            std::println("  Clock Source:  {}{}{}", clr.yellow(), status.using_internal_pll ? "internal" : "external", clr.reset());
+            std::println("  Ref Clock:     {}{:.6f} MHz{}", clr.white(), config.ref_clk_freq_mhz, clr.reset());
+            std::println("  Sample Rate:   {}{:.6f} MHz{}", clr.white(), config.sample_rate_mhz, clr.reset());
+            std::println("  Ref Divider:   {}{}{}", clr.white(), config.ref_clk_divider, clr.reset());
+            std::println("  FB Divider:    {}{}{}", clr.white(), config.feedback_divider, clr.reset());
+            std::println("  Out Divider:   {}{}{}", clr.white(), config.output_divider, clr.reset());
           }
         }
       }
@@ -1464,26 +1464,20 @@ int main(int argc, char** argv)
           auto m = rc.get_mixer(type, tile, block);
           if (json_output)
           {
-            std::printf("{\n");
-            std::printf("  \"type\": \"%s\",\n", type == converter_type_e::adc ? "adc" : "dac");
-            std::printf("  \"tile\": %u,\n", tile);
-            std::printf("  \"block\": %u,\n", block);
-            std::printf("  \"freq_mhz\": %.6f,\n", m.freq_mhz);
-            std::printf("  \"phase_deg\": %.4f,\n", m.phase_offset_deg);
-            std::printf("  \"mixer_type\": \"%s\",\n", json_escape(m.mixer_type).c_str());
-            std::printf("  \"mixer_mode\": \"%s\",\n", json_escape(m.mixer_mode).c_str());
-            std::printf("  \"coarse_mix\": \"%s\"\n", json_escape(m.coarse_mix).c_str());
-            std::printf("}\n");
+            std::println("{{\n  \"type\": \"{}\",\n  \"tile\": {},\n  \"block\": {},\n  \"freq_mhz\": {:.6f},\n  \"phase_deg\": {:.4f},\n  \"mixer_type\": \"{}\",\n  \"mixer_mode\": \"{}\",\n  \"coarse_mix\": \"{}\"\n}}",
+                         type == converter_type_e::adc ? "adc" : "dac",
+                         tile, block, m.freq_mhz, m.phase_offset_deg,
+                         json_escape(m.mixer_type), json_escape(m.mixer_mode), json_escape(m.coarse_mix));
           }
           else
           {
             const char* type_str = (type == converter_type_e::adc) ? "ADC" : "DAC";
-            std::printf("%sNCO Configuration (%s Tile %u Block %u):%s\n", clr.bold_cyan(), type_str, tile, block, clr.reset());
-            std::printf("  Frequency:     %s%.6f MHz%s\n", clr.yellow(), m.freq_mhz, clr.reset());
-            std::printf("  Phase Offset:  %s%.4f deg%s\n", clr.white(), m.phase_offset_deg, clr.reset());
-            std::printf("  Mixer Type:    %s%s%s\n", clr.white(), m.mixer_type.c_str(), clr.reset());
-            std::printf("  Mixer Mode:    %s%s%s\n", clr.white(), m.mixer_mode.c_str(), clr.reset());
-            std::printf("  Coarse Mix:    %s%s%s\n", clr.white(), m.coarse_mix.c_str(), clr.reset());
+            std::println("{}NCO Configuration ({} Tile {} Block {}):{}", clr.bold_cyan(), type_str, tile, block, clr.reset());
+            std::println("  Frequency:     {}{:.6f} MHz{}", clr.yellow(), m.freq_mhz, clr.reset());
+            std::println("  Phase Offset:  {}{:.4f} deg{}", clr.white(), m.phase_offset_deg, clr.reset());
+            std::println("  Mixer Type:    {}{}{}", clr.white(), m.mixer_type, clr.reset());
+            std::println("  Mixer Mode:    {}{}{}", clr.white(), m.mixer_mode, clr.reset());
+            std::println("  Coarse Mix:    {}{}{}", clr.white(), m.coarse_mix, clr.reset());
           }
         }
       }
@@ -1512,11 +1506,11 @@ int main(int argc, char** argv)
           unsigned factor = is_decim ? rc.get_decimation(tile, block) : rc.get_interpolation(tile, block);
           if (json_output)
           {
-            std::printf("{\"tile\": %u, \"block\": %u, \"%s\": %u}\n", tile, block, is_decim ? "decimation" : "interpolation", factor);
+            std::println("{{\"tile\": {}, \"block\": {}, \"{}\": {}}}", tile, block, is_decim ? "decimation" : "interpolation", factor);
           }
           else
           {
-            std::printf("%u\n", factor);
+            std::println("{}", factor);
           }
         }
       }
@@ -1534,11 +1528,11 @@ int main(int argc, char** argv)
           bool enabled = rc.get_fifo_enabled(type, tile);
           if (json_output)
           {
-            std::printf("{\"type\": \"%s\", \"tile\": %u, \"fifo_enabled\": %s}\n", type == converter_type_e::adc ? "adc" : "dac", tile, enabled ? "true" : "false");
+            std::println("{{\"type\": \"{}\", \"tile\": {}, \"fifo_enabled\": {}}}", type == converter_type_e::adc ? "adc" : "dac", tile, enabled ? "true" : "false");
           }
           else
           {
-            std::printf("%d\n", enabled);
+            std::println("{}", enabled ? 1 : 0);
           }
         }
       }
@@ -1556,11 +1550,11 @@ int main(int argc, char** argv)
           unsigned div = rc.get_fab_clk_div(type, tile);
           if (json_output)
           {
-            std::printf("{\"type\": \"%s\", \"tile\": %u, \"fab_clk_div\": %u}\n", type == converter_type_e::adc ? "adc" : "dac", tile, div);
+            std::println("{{\"type\": \"{}\", \"tile\": {}, \"fab_clk_div\": {}}}", type == converter_type_e::adc ? "adc" : "dac", tile, div);
           }
           else
           {
-            std::printf("%u\n", div);
+            std::println("{}", div);
           }
         }
       }
@@ -1579,11 +1573,11 @@ int main(int argc, char** argv)
           unsigned words = rc.get_fabric_rate(type, tile, block);
           if (json_output)
           {
-            std::printf("{\"type\": \"%s\", \"tile\": %u, \"block\": %u, \"fabric_rate\": %u}\n", type == converter_type_e::adc ? "adc" : "dac", tile, block, words);
+            std::println("{{\"type\": \"{}\", \"tile\": {}, \"block\": {}, \"fabric_rate\": {}}}", type == converter_type_e::adc ? "adc" : "dac", tile, block, words);
           }
           else
           {
-            std::printf("%u\n", words);
+            std::println("{}", words);
           }
         }
       }
@@ -1602,11 +1596,11 @@ int main(int argc, char** argv)
           std::string z = rc.get_nyquist_zone(type, tile, block);
           if (json_output)
           {
-            std::printf("{\"type\": \"%s\", \"tile\": %u, \"block\": %u, \"nyquist_zone\": \"%s\"}\n", type == converter_type_e::adc ? "adc" : "dac", tile, block, json_escape(z).c_str());
+            std::println("{{\"type\": \"{}\", \"tile\": {}, \"block\": {}, \"nyquist_zone\": \"{}\"}}", type == converter_type_e::adc ? "adc" : "dac", tile, block, json_escape(z));
           }
           else
           {
-            std::printf("%s\n", z.c_str());
+            std::println("{}", z);
           }
         }
       }
@@ -1625,24 +1619,20 @@ int main(int argc, char** argv)
           auto q = rc.get_qmc(type, tile, block);
           if (json_output)
           {
-            std::printf("{\n");
-            std::printf("  \"type\": \"%s\",\n", type == converter_type_e::adc ? "adc" : "dac");
-            std::printf("  \"tile\": %u,\n", tile);
-            std::printf("  \"block\": %u,\n", block);
-            std::printf("  \"gain_enable\": %s,\n", q.gain_enable ? "true" : "false");
-            std::printf("  \"gain_factor\": %.6f,\n", q.gain_factor);
-            std::printf("  \"phase_enable\": %s,\n", q.phase_enable ? "true" : "false");
-            std::printf("  \"phase_factor\": %.6f,\n", q.phase_factor);
-            std::printf("  \"offset_factor\": %.6f\n", q.offset_factor);
-            std::printf("}\n");
+            std::println("{{\n  \"type\": \"{}\",\n  \"tile\": {},\n  \"block\": {},\n  \"gain_enable\": {},\n  \"gain_factor\": {:.6f},\n  \"phase_enable\": {},\n  \"phase_factor\": {:.6f},\n  \"offset_factor\": {:.6f}\n}}",
+                         type == converter_type_e::adc ? "adc" : "dac",
+                         tile, block,
+                         q.gain_enable ? "true" : "false", q.gain_factor,
+                         q.phase_enable ? "true" : "false", q.phase_factor,
+                         q.offset_factor);
           }
           else
           {
             const char* type_str = (type == converter_type_e::adc) ? "ADC" : "DAC";
-            std::printf("%sQMC Configuration (%s Tile %u Block %u):%s\n", clr.bold_cyan(), type_str, tile, block, clr.reset());
-            std::printf("  Gain Correction:  %s%s%s (%.6f)\n", q.gain_enable ? clr.bold_green() : clr.dim(), q.gain_enable ? "enabled" : "disabled", clr.reset(), q.gain_factor);
-            std::printf("  Phase Correction: %s%s%s (%.6f)\n", q.phase_enable ? clr.bold_green() : clr.dim(), q.phase_enable ? "enabled" : "disabled", clr.reset(), q.phase_factor);
-            std::printf("  Offset Factor:    %s%.6f%s\n", clr.white(), q.offset_factor, clr.reset());
+            std::println("{}QMC Configuration ({} Tile {} Block {}):{}", clr.bold_cyan(), type_str, tile, block, clr.reset());
+            std::println("  Gain Correction:  {}{}{} ({:.6f})", q.gain_enable ? clr.bold_green() : clr.dim(), q.gain_enable ? "enabled" : "disabled", clr.reset(), q.gain_factor);
+            std::println("  Phase Correction: {}{}{} ({:.6f})", q.phase_enable ? clr.bold_green() : clr.dim(), q.phase_enable ? "enabled" : "disabled", clr.reset(), q.phase_factor);
+            std::println("  Offset Factor:    {}{}{}", clr.white(), q.offset_factor, clr.reset());
           }
         }
       }
@@ -1661,11 +1651,11 @@ int main(int argc, char** argv)
           unsigned delay = rc.get_coarse_delay(type, tile, block);
           if (json_output)
           {
-            std::printf("{\"type\": \"%s\", \"tile\": %u, \"block\": %u, \"coarse_delay\": %u}\n", type == converter_type_e::adc ? "adc" : "dac", tile, block, delay);
+            std::println("{{\"type\": \"{}\", \"tile\": {}, \"block\": {}, \"coarse_delay\": {}}}", type == converter_type_e::adc ? "adc" : "dac", tile, block, delay);
           }
           else
           {
-            std::printf("%u\n", delay);
+            std::println("{}", delay);
           }
         }
       }
@@ -1683,11 +1673,11 @@ int main(int argc, char** argv)
           unsigned mode = rc.get_calibration_mode(tile, block);
           if (json_output)
           {
-            std::printf("{\"tile\": %u, \"block\": %u, \"calibration_mode\": %u}\n", tile, block, mode);
+            std::println("{{\"tile\": {}, \"block\": {}, \"calibration_mode\": {}}}", tile, block, mode);
           }
           else
           {
-            std::printf("%u\n", mode);
+            std::println("{}", mode);
           }
         }
       }
@@ -1705,11 +1695,11 @@ int main(int argc, char** argv)
           unsigned mode = rc.get_inv_sinc(tile, block);
           if (json_output)
           {
-            std::printf("{\"tile\": %u, \"block\": %u, \"inv_sinc\": %u}\n", tile, block, mode);
+            std::println("{{\"tile\": {}, \"block\": {}, \"inv_sinc\": {}}}", tile, block, mode);
           }
           else
           {
-            std::printf("%u\n", mode);
+            std::println("{}", mode);
           }
         }
       }
@@ -1728,19 +1718,13 @@ int main(int argc, char** argv)
           auto t = rc.get_threshold(tile, block, index);
           if (json_output)
           {
-            std::printf("{\n");
-            std::printf("  \"tile\": %u,\n", tile);
-            std::printf("  \"block\": %u,\n", block);
-            std::printf("  \"threshold_index\": %u,\n", index);
-            std::printf("  \"under\": %u,\n", t.under_val);
-            std::printf("  \"over\": %u\n", t.over_val);
-            std::printf("}\n");
+            std::println("{{\n  \"tile\": {},\n  \"block\": {},\n  \"threshold_index\": {},\n  \"under\": {},\n  \"over\": {}\n}}", tile, block, index, t.under_val, t.over_val);
           }
           else
           {
-            std::printf("%sThreshold Detector %u (ADC Tile %u Block %u):%s\n", clr.bold_cyan(), index, tile, block, clr.reset());
-            std::printf("  Under Threshold: %s%u%s\n", clr.white(), t.under_val, clr.reset());
-            std::printf("  Over Threshold:  %s%u%s\n", clr.white(), t.over_val, clr.reset());
+            std::println("{}Threshold Detector {} (ADC Tile {} Block {}):{}", clr.bold_cyan(), index, tile, block, clr.reset());
+            std::println("  Under Threshold: {}{}{}", clr.white(), t.under_val, clr.reset());
+            std::println("  Over Threshold:  {}{}{}", clr.white(), t.over_val, clr.reset());
           }
         }
       }
@@ -1758,11 +1742,11 @@ int main(int argc, char** argv)
           unsigned mode = rc.get_decoder_mode(tile, block);
           if (json_output)
           {
-            std::printf("{\"tile\": %u, \"block\": %u, \"decoder_mode\": %u}\n", tile, block, mode);
+            std::println("{{\"tile\": {}, \"block\": {}, \"decoder_mode\": {}}}", tile, block, mode);
           }
           else
           {
-            std::printf("%u\n", mode);
+            std::println("{}", mode);
           }
         }
       }
@@ -1780,11 +1764,11 @@ int main(int argc, char** argv)
           unsigned uA = rc.get_output_current(tile, block);
           if (json_output)
           {
-            std::printf("{\"tile\": %u, \"block\": %u, \"output_current_ua\": %u}\n", tile, block, uA);
+            std::println("{{\"tile\": {}, \"block\": {}, \"output_current_ua\": {}}}", tile, block, uA);
           }
           else
           {
-            std::printf("%u\n", uA);
+            std::println("{}", uA);
           }
         }
       }
@@ -1808,11 +1792,11 @@ int main(int argc, char** argv)
           bool en = rc.get_mts_enabled(type, mts_enabled_p.get<unsigned>("tile"));
           if (json_output)
           {
-            std::printf("{\"type\": \"%s\", \"tile\": %u, \"mts_enabled\": %s}\n", type == converter_type_e::adc ? "adc" : "dac", mts_enabled_p.get<unsigned>("tile"), en ? "true" : "false");
+            std::println("{{\"type\": \"{}\", \"tile\": {}, \"mts_enabled\": {}}}", type == converter_type_e::adc ? "adc" : "dac", mts_enabled_p.get<unsigned>("tile"), en ? "true" : "false");
           }
           else
           {
-            std::printf("%d\n", en ? 1 : 0);
+            std::println("{}", en ? 1 : 0);
           }
         }
         else
@@ -1827,23 +1811,23 @@ int main(int argc, char** argv)
     }
     else
     {
-      std::cout << program;
+      std::print("{}", program.help().str());
       return 1;
     }
   }
   catch (const rfcli::rfclk_error_t& e)
   {
-    std::cerr << "error: " << e.what() << "\n";
+    std::println(std::cerr, "error: {}", e.what());
     return 1;
   }
   catch (const rfcli::rfdc_error_t& e)
   {
-    std::cerr << "error: " << e.what() << "\n";
+    std::println(std::cerr, "error: {}", e.what());
     return 1;
   }
   catch (const std::exception& e)
   {
-    std::cerr << "error: " << e.what() << "\n";
+    std::println(std::cerr, "error: {}", e.what());
     return 1;
   }
 
