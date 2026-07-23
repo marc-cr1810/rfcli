@@ -1,0 +1,109 @@
+# =============================================================================
+# rfcli .gitignore
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Build Directories & Compilation Artifacts
+# -----------------------------------------------------------------------------
+build/
+build-*/
+bin/
+out/
+dist/
+*.o
+*.obj
+*.a
+*.la
+*.lo
+*.so
+*.so.*
+*.dylib
+*.dll
+*.exe
+*.elf
+*.d
+
+# -----------------------------------------------------------------------------
+# CMake Generated Files
+# -----------------------------------------------------------------------------
+CMakeCache.txt
+CMakeFiles/
+CMakeScripts/
+cmake_install.cmake
+CTestTestfile.cmake
+compile_commands.json
+Testing/
+_deps/
+install_manifest.txt
+build.ninja
+.ninja_deps
+.ninja_log
+
+# -----------------------------------------------------------------------------
+# Top-level Compiled Binaries
+# -----------------------------------------------------------------------------
+/rfcli
+/rfcli_selftest
+
+# -----------------------------------------------------------------------------
+# IDE & Editor Configurations
+# -----------------------------------------------------------------------------
+# Visual Studio Code (track shared config, ignore user/local files)
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/c_cpp_properties.json
+.vscode/.cache/
+
+# JetBrains CLion / IntelliJ
+.idea/
+cmake-build-*/
+
+# Visual Studio / Eclipse
+.vs/
+.project
+.cproject
+.settings/
+
+# Vim / Emacs / Editors
+*.swp
+*.swo
+*~
+.#*
+#*#
+*.sublime-project
+*.sublime-workspace
+
+# -----------------------------------------------------------------------------
+# Debugging, Profiling & Test Coverage
+# -----------------------------------------------------------------------------
+core
+core.*
+*.gdb
+*.lldb
+*.gcda
+*.gcno
+*.gcov
+coverage/
+lcov.info
+asan.log.*
+tsan.log.*
+ubsan.log.*
+
+# -----------------------------------------------------------------------------
+# Operating System & Environment
+# -----------------------------------------------------------------------------
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+Desktop.ini
+.directory
+
+# -----------------------------------------------------------------------------
+# Logs and Temporary Files
+# -----------------------------------------------------------------------------
+*.log
+*.tmp
+*.bak

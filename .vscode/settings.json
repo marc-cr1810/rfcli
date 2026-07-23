@@ -1,0 +1,17 @@
+{
+    "python.autoComplete.extraPaths": [
+        "${workspaceFolder}/sources/poky/bitbake/lib",
+        "${workspaceFolder}/sources/poky/meta/lib"
+    ],
+    "files.associations": {
+        "*.embeddedhtml": "html",
+        "*.conf": "bitbake",
+        "*.inc": "bitbake",
+        "optional": "cpp",
+        "sstream": "cpp",
+        "map": "cpp",
+        "string": "cpp"
+    },
+    "C_Cpp.default.cppStandard": "c++20",
+    "C_Cpp.default.compileCommands": "${workspaceFolder}/build/compile_commands.json"
+}

@@ -1,0 +1,250 @@
+{
+  "hardware": {
+    "gpio": 481,
+    "device_id": 0
+  },
+  "clock": {
+    "default_preset": "adc_dac_256mhz_160m_baseband",
+    "presets": {
+      "adc_dac_256mhz_160m_baseband": {
+        "description": "256.00 MHz ref clock for 2.56 GSPS converter (160 MHz baseband rate with decimation/interpolation 16)",
+        "lmk_index": 2,
+        "lmx1_index": 1,
+        "lmx2_index": 2
+      },
+      "adc_dac_491p52_mhz": {
+        "description": "491.52 MHz reference clock for 4.9152 GSPS ADC / 9.8304 GSPS DAC",
+        "lmk_index": 0,
+        "lmx1_index": 0,
+        "lmx2_index": 1
+      },
+      "adc_dac_245p76_mhz": {
+        "description": "245.76 MHz reference clock",
+        "lmk_index": 1,
+        "lmx1_index": 2,
+        "lmx2_index": 3
+      }
+    }
+  },
+  "dc": {
+    "tiles": [
+      {
+        "description": "ADC Tile 0 (Sub-GHz ISM Receiver)",
+        "type": "adc",
+        "tile": 0,
+        "pll": {
+          "source": "internal",
+          "ref_clk_mhz": 256.0,
+          "sample_rate_mhz": 2560.0
+        },
+        "blocks": [
+          {
+            "description": "433.92 MHz Sub-GHz ISM Band RX",
+            "block": 0,
+            "nco_freq_mhz": 433.92,
+            "decimation": 16,
+            "nyquist_zone": "odd"
+          },
+          {
+            "description": "868.00 MHz EU Sub-GHz ISM Band RX",
+            "block": 1,
+            "nco_freq_mhz": 868.00,
+            "decimation": 16,
+            "nyquist_zone": "odd"
+          }
+        ]
+      },
+      {
+        "description": "ADC Tile 1 (US ISM / L-Band Receiver)",
+        "type": "adc",
+        "tile": 1,
+        "pll": {
+          "source": "internal",
+          "ref_clk_mhz": 256.0,
+          "sample_rate_mhz": 2560.0
+        },
+        "blocks": [
+          {
+            "description": "915.00 MHz US Sub-GHz ISM Band RX",
+            "block": 0,
+            "nco_freq_mhz": 915.00,
+            "decimation": 16,
+            "nyquist_zone": "odd"
+          },
+          {
+            "description": "1227.60 MHz GPS L2 / L-Band RX",
+            "block": 1,
+            "nco_freq_mhz": 1227.60,
+            "decimation": 16,
+            "nyquist_zone": "odd"
+          }
+        ]
+      },
+      {
+        "description": "ADC Tile 2 (2.4 GHz / 3.5 GHz Receiver)",
+        "type": "adc",
+        "tile": 2,
+        "pll": {
+          "source": "internal",
+          "ref_clk_mhz": 256.0,
+          "sample_rate_mhz": 2560.0
+        },
+        "blocks": [
+          {
+            "description": "2441.75 MHz 2.4 GHz ISM Band (Wi-Fi/Bluetooth) RX",
+            "block": 0,
+            "nco_freq_mhz": 2441.75,
+            "decimation": 16,
+            "nyquist_zone": "odd"
+          },
+          {
+            "description": "3500.00 MHz 5G NR C-Band (2nd Nyquist) RX",
+            "block": 1,
+            "nco_freq_mhz": 3500.00,
+            "decimation": 16,
+            "nyquist_zone": "even"
+          }
+        ]
+      },
+      {
+        "description": "ADC Tile 3 (5 GHz Wi-Fi Receiver)",
+        "type": "adc",
+        "tile": 3,
+        "pll": {
+          "source": "internal",
+          "ref_clk_mhz": 256.0,
+          "sample_rate_mhz": 2560.0
+        },
+        "blocks": [
+          {
+            "description": "5250.00 MHz 5.2 GHz UNII-1 Wi-Fi Band RX",
+            "block": 0,
+            "nco_freq_mhz": 5250.00,
+            "decimation": 16,
+            "nyquist_zone": "odd"
+          },
+          {
+            "description": "5800.00 MHz 5.8 GHz ISM / UNII-3 Wi-Fi Band RX",
+            "block": 1,
+            "nco_freq_mhz": 5800.00,
+            "decimation": 16,
+            "nyquist_zone": "odd"
+          }
+        ]
+      },
+      {
+        "description": "DAC Tile 0 (Sub-GHz ISM Transmitter)",
+        "type": "dac",
+        "tile": 0,
+        "pll": {
+          "source": "internal",
+          "ref_clk_mhz": 256.0,
+          "sample_rate_mhz": 2560.0
+        },
+        "blocks": [
+          {
+            "description": "433.92 MHz Sub-GHz ISM Band TX",
+            "block": 0,
+            "nco_freq_mhz": 433.92,
+            "interpolation": 16,
+            "nyquist_zone": "odd"
+          },
+          {
+            "description": "868.00 MHz EU Sub-GHz ISM Band TX",
+            "block": 1,
+            "nco_freq_mhz": 868.00,
+            "interpolation": 16,
+            "nyquist_zone": "odd"
+          }
+        ]
+      },
+      {
+        "description": "DAC Tile 1 (US ISM / L-Band Transmitter)",
+        "type": "dac",
+        "tile": 1,
+        "pll": {
+          "source": "internal",
+          "ref_clk_mhz": 256.0,
+          "sample_rate_mhz": 2560.0
+        },
+        "blocks": [
+          {
+            "description": "915.00 MHz US Sub-GHz ISM Band TX",
+            "block": 0,
+            "nco_freq_mhz": 915.00,
+            "interpolation": 16,
+            "nyquist_zone": "odd"
+          },
+          {
+            "description": "1227.60 MHz GPS L2 / L-Band TX",
+            "block": 1,
+            "nco_freq_mhz": 1227.60,
+            "interpolation": 16,
+            "nyquist_zone": "odd"
+          }
+        ]
+      },
+      {
+        "description": "DAC Tile 2 (2.4 GHz / 3.5 GHz Transmitter)",
+        "type": "dac",
+        "tile": 2,
+        "pll": {
+          "source": "internal",
+          "ref_clk_mhz": 256.0,
+          "sample_rate_mhz": 2560.0
+        },
+        "blocks": [
+          {
+            "description": "2441.75 MHz 2.4 GHz ISM Band TX",
+            "block": 0,
+            "nco_freq_mhz": 2441.75,
+            "interpolation": 16,
+            "nyquist_zone": "odd"
+          },
+          {
+            "description": "3500.00 MHz 5G NR C-Band TX (with inverse-sinc filter)",
+            "block": 1,
+            "nco_freq_mhz": 3500.00,
+            "interpolation": 16,
+            "inv_sinc": 1,
+            "nyquist_zone": "even"
+          }
+        ]
+      },
+      {
+        "description": "DAC Tile 3 (5 GHz Wi-Fi Transmitter)",
+        "type": "dac",
+        "tile": 3,
+        "pll": {
+          "source": "internal",
+          "ref_clk_mhz": 256.0,
+          "sample_rate_mhz": 2560.0
+        },
+        "blocks": [
+          {
+            "description": "5250.00 MHz 5.2 GHz UNII-1 Wi-Fi Band TX (with inverse-sinc filter)",
+            "block": 0,
+            "nco_freq_mhz": 5250.00,
+            "interpolation": 16,
+            "inv_sinc": 1,
+            "nyquist_zone": "even"
+          },
+          {
+            "description": "5800.00 MHz 5.8 GHz ISM / UNII-3 Wi-Fi Band TX (with inverse-sinc filter)",
+            "block": 1,
+            "nco_freq_mhz": 5800.00,
+            "interpolation": 16,
+            "inv_sinc": 1,
+            "nyquist_zone": "even"
+          }
+        ]
+      }
+    ],
+    "mts": {
+      "adc_mask": 15,
+      "adc_ref_tile": 0,
+      "dac_mask": 15,
+      "dac_ref_tile": 0
+    }
+  }
+}

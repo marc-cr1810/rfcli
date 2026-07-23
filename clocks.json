@@ -1,0 +1,16 @@
+{
+  "presets": {
+    "adc_dac_491p52_mhz": {
+      "description": "491.52 MHz sampling clock reference for ADC and DAC tiles",
+      "lmk_index": 0,
+      "lmx1_index": 0,
+      "lmx2_index": 1
+    },
+    "adc_dac_245p76_mhz": {
+      "description": "245.76 MHz reference clock",
+      "lmk_index": 1,
+      "lmx1_index": 2,
+      "lmx2_index": 3
+    }
+  }
+}

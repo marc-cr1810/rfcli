@@ -1,0 +1,25 @@
+{
+    "configurations": [
+        {
+            "name": "Linux",
+            "includePath": [
+                "${workspaceFolder}/include",
+                "${workspaceFolder}/third_party",
+                "${workspaceFolder}/third_party/reflect_cpp/include",
+                "${workspaceFolder}/third_party/reflect_cpp/include/rfl/thirdparty"
+            ],
+            "defines": [
+                "RFCLI_FORCE_FALLBACK_DECLS"
+            ],
+            "compilerArgs": [
+                "-include",
+                "limits"
+            ],
+            "cStandard": "c17",
+            "cppStandard": "c++20",
+            "intelliSenseMode": "linux-gcc-x64",
+            "compileCommands": "${workspaceFolder}/build/compile_commands.json"
+        }
+    ],
+    "version": 4
+}

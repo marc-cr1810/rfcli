@@ -1,0 +1,6 @@
+[submodule "third_party/reflect_cpp"]
+	path = third_party/reflect_cpp
+	url = https://github.com/getml/reflect-cpp.git
+[submodule "third_party/argparse"]
+	path = third_party/argparse
+	url = https://github.com/p-ranav/argparse.git
