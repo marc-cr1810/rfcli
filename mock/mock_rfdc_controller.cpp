@@ -219,7 +219,9 @@ auto rfdc_controller_t::get_tile_status() -> std::vector<tile_status_info_t>
           mask |= (1u << block);
         }
       }
-      out.push_back({type, tile, t.started, t.started ? 1u : 0u, mask, t.started ? 1u : 0u, t.started ? 1u : 0u});
+      // TileState 15 (0xF) is "fully operational" on real hardware; mirror that
+      // so a started tile passes the diagnostic tile-state check.
+      out.push_back({type, tile, t.started, t.started ? 15u : 0u, mask, t.started ? 1u : 0u, t.started ? 1u : 0u});
     }
   }
   return out;

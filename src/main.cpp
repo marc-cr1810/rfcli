@@ -337,6 +337,12 @@ struct check_record_t
   std::string detail;
 };
 
+// XRFdc tile-status encodings (from XRFdc_TileStatus, filled by XRFdc_GetIPStatus).
+// TileState counts up the power-on sequence; 15 (0xF) is fully operational.
+// PLLState carries the PLL_LOCKED status bit: 1 = locked, 0 = unlocked.
+constexpr unsigned rfdc_tile_operational = 15;
+constexpr unsigned rfdc_pll_locked = 1;
+
 auto print_check(color_t clr, const std::string& category, const std::string& item, int status, const std::string& detail, check_summary_t& summary, std::vector<check_record_t>* records = nullptr) -> void
 {
   if (records != nullptr)
@@ -357,6 +363,8 @@ auto print_check(color_t clr, const std::string& category, const std::string& it
     summary.failed++;
   }
 
+  // Records are non-null only in JSON mode, where we suppress the text lines.
+  // In text mode records is null, so we always print regardless of colour.
   if (clr.enabled or not records)
   {
     // Print text output
@@ -391,6 +399,10 @@ auto run_diagnostic_checks(color_t clr, bool check_sys, bool check_clk, bool che
 {
   check_summary_t summary;
   std::vector<check_record_t> records;
+  // Records are only collected to build the JSON payload. In text mode we leave
+  // the pointer null so print_check emits human-readable lines regardless of
+  // whether stdout is a colour-capable TTY (see the guard in print_check).
+  std::vector<check_record_t>* rec = json_mode ? &records : nullptr;
   color_t text_clr = json_mode ? color_t{false} : clr;
 
   if (check_sys)
@@ -408,16 +420,16 @@ auto run_diagnostic_checks(color_t clr, bool check_sys, bool check_clk, bool che
       fpga_file >> state;
       if (state == "operating")
       {
-        print_check(text_clr, "FPGA", "Bitstream Operating State", 0, "operating", summary, &records);
+        print_check(text_clr, "FPGA", "Bitstream Operating State", 0, "operating", summary, rec);
       }
       else
       {
-        print_check(text_clr, "FPGA", "Bitstream Operating State", 2, "state is '" + state + "', expected 'operating'", summary, &records);
+        print_check(text_clr, "FPGA", "Bitstream Operating State", 2, "state is '" + state + "', expected 'operating'", summary, rec);
       }
     }
     else
     {
-      print_check(text_clr, "FPGA", "Bitstream Operating State", 1, "/sys/class/fpga_manager/fpga0/state unreadable or mock host", summary, &records);
+      print_check(text_clr, "FPGA", "Bitstream Operating State", 1, "/sys/class/fpga_manager/fpga0/state unreadable or mock host", summary, rec);
     }
 
     // 2. Devicetree Node & Platform Driver
@@ -427,15 +439,15 @@ auto run_diagnostic_checks(color_t clr, bool check_sys, bool check_clk, bool che
 
     if (driver_found)
     {
-      print_check(text_clr, "Devicetree", "xrfds Platform Driver", 0, "driver registered in sysfs", summary, &records);
+      print_check(text_clr, "Devicetree", "xrfds Platform Driver", 0, "driver registered in sysfs", summary, rec);
     }
     else if (dt_found)
     {
-      print_check(text_clr, "Devicetree", "xrfds Platform Driver", 1, "devicetree present but xrfds driver binding missing", summary, &records);
+      print_check(text_clr, "Devicetree", "xrfds Platform Driver", 1, "devicetree present but xrfds driver binding missing", summary, rec);
     }
     else
     {
-      print_check(text_clr, "Devicetree", "xrfds Platform Driver", 1, "sysfs devicetree path not found (mock host)", summary, &records);
+      print_check(text_clr, "Devicetree", "xrfds Platform Driver", 1, "sysfs devicetree path not found (mock host)", summary, rec);
     }
 
     // 3. UIO Nodes
@@ -452,11 +464,11 @@ auto run_diagnostic_checks(color_t clr, bool check_sys, bool check_clk, bool che
     }
     if (uio_count > 0)
     {
-      print_check(text_clr, "Libmetal", "/dev/uio* Node Availability", 0, "found " + std::to_string(uio_count) + " device(s)", summary, &records);
+      print_check(text_clr, "Libmetal", "/dev/uio* Node Availability", 0, "found " + std::to_string(uio_count) + " device(s)", summary, rec);
     }
     else
     {
-      print_check(text_clr, "Libmetal", "/dev/uio* Node Availability", 1, "no /dev/uio* devices found in /dev", summary, &records);
+      print_check(text_clr, "Libmetal", "/dev/uio* Node Availability", 1, "no /dev/uio* devices found in /dev", summary, rec);
     }
     if (not json_mode)
     {
@@ -480,21 +492,21 @@ auto run_diagnostic_checks(color_t clr, bool check_sys, bool check_clk, bool che
         cc = local_cc.get();
       }
 
-      print_check(text_clr, "Clock", "xrfclk Driver Init", 0, "GPIO " + std::to_string(gpio), summary, &records);
+      print_check(text_clr, "Clock", "xrfclk Driver Init", 0, "GPIO " + std::to_string(gpio), summary, rec);
 
       bool lmk_p1 = cc->lmk_pll1_locked();
       bool lmk_p2 = cc->lmk_pll2_locked();
       bool lmx1 = cc->lmx_locked(chip_e::lmx1);
       bool lmx2 = cc->lmx_locked(chip_e::lmx2);
 
-      print_check(text_clr, "Clock", "LMK04828 PLL1 Lock", lmk_p1 ? 0 : 1, lmk_p1 ? "LOCKED" : "UNLOCKED - check CLK104 ref input", summary, &records);
-      print_check(text_clr, "Clock", "LMK04828 PLL2 Lock", lmk_p2 ? 0 : 1, lmk_p2 ? "LOCKED" : "UNLOCKED - check VCXO/preset", summary, &records);
-      print_check(text_clr, "Clock", "LMX2594 #1 Lock", lmx1 ? 0 : 1, lmx1 ? "LOCKED" : "UNLOCKED", summary, &records);
-      print_check(text_clr, "Clock", "LMX2594 #2 Lock", lmx2 ? 0 : 1, lmx2 ? "LOCKED" : "UNLOCKED", summary, &records);
+      print_check(text_clr, "Clock", "LMK04828 PLL1 Lock", lmk_p1 ? 0 : 1, lmk_p1 ? "LOCKED" : "UNLOCKED - check CLK104 ref input", summary, rec);
+      print_check(text_clr, "Clock", "LMK04828 PLL2 Lock", lmk_p2 ? 0 : 1, lmk_p2 ? "LOCKED" : "UNLOCKED - check VCXO/preset", summary, rec);
+      print_check(text_clr, "Clock", "LMX2594 #1 Lock", lmx1 ? 0 : 1, lmx1 ? "LOCKED" : "UNLOCKED", summary, rec);
+      print_check(text_clr, "Clock", "LMX2594 #2 Lock", lmx2 ? 0 : 1, lmx2 ? "LOCKED" : "UNLOCKED", summary, rec);
     }
     catch (const std::exception& e)
     {
-      print_check(text_clr, "Clock", "xrfclk Driver Init", 2, std::string("Failed: ") + e.what(), summary, &records);
+      print_check(text_clr, "Clock", "xrfclk Driver Init", 2, std::string("Failed: ") + e.what(), summary, rec);
     }
     if (not json_mode)
     {
@@ -518,7 +530,7 @@ auto run_diagnostic_checks(color_t clr, bool check_sys, bool check_clk, bool che
         rc = local_rc.get();
       }
 
-      print_check(text_clr, "RFDC", "xrfdc Driver Init", 0, "Device ID " + std::to_string(dev_id), summary, &records);
+      print_check(text_clr, "RFDC", "xrfdc Driver Init", 0, "Device ID " + std::to_string(dev_id), summary, rec);
 
       auto statuses = rc->get_tile_status();
       for (const auto& ts : statuses)
@@ -528,32 +540,32 @@ auto run_diagnostic_checks(color_t clr, bool check_sys, bool check_clk, bool che
 
         if (not ts.enabled)
         {
-          print_check(text_clr, "RFDC", label, 3, "Disabled in Vivado IP design", summary, &records);
+          print_check(text_clr, "RFDC", label, 3, "Disabled in Vivado IP design", summary, rec);
           continue;
         }
 
-        if (ts.tile_state == 15)
+        if (ts.tile_state == rfdc_tile_operational)
         {
-          print_check(text_clr, "RFDC", label + " Startup", 0, "State 15/15: Fully Operational", summary, &records);
+          print_check(text_clr, "RFDC", label + " Startup", 0, "State 15/15: Fully Operational", summary, rec);
         }
         else
         {
-          print_check(text_clr, "RFDC", label + " Startup", 2, "State " + std::to_string(ts.tile_state) + "/15: Incomplete", summary, &records);
+          print_check(text_clr, "RFDC", label + " Startup", 2, "State " + std::to_string(ts.tile_state) + "/15: Incomplete", summary, rec);
         }
 
-        if (ts.pll_state == 1)
+        if (ts.pll_state == rfdc_pll_locked)
         {
-          print_check(text_clr, "RFDC", label + " PLL", 0, "LOCKED", summary, &records);
+          print_check(text_clr, "RFDC", label + " PLL", 0, "LOCKED", summary, rec);
         }
         else
         {
-          print_check(text_clr, "RFDC", label + " PLL", 2, "UNLOCKED - check reference clock", summary, &records);
+          print_check(text_clr, "RFDC", label + " PLL", 2, "UNLOCKED - check reference clock", summary, rec);
         }
       }
     }
     catch (const std::exception& e)
     {
-      print_check(text_clr, "RFDC", "xrfdc Driver Init", 2, std::string("Failed: ") + e.what(), summary, &records);
+      print_check(text_clr, "RFDC", "xrfdc Driver Init", 2, std::string("Failed: ") + e.what(), summary, rec);
     }
     if (not json_mode)
     {
@@ -904,12 +916,11 @@ int main(int argc, char** argv)
   {
     if (program.is_subcommand_used("check"))
     {
+      // The top-level `check` has no --gpio/--device-id flags of its own (the
+      // clock/dc subparsers are not active here), so resolve from config and
+      // fall back to sensible defaults rather than failing.
       unsigned gpio = 481;
-      if (clock_p.is_used("--gpio"))
-      {
-        gpio = clock_p.get<unsigned>("--gpio");
-      }
-      else if (cfg.hardware and cfg.hardware->gpio)
+      if (cfg.hardware and cfg.hardware->gpio)
       {
         gpio = *cfg.hardware->gpio;
       }

@@ -216,21 +216,9 @@ command works the same way.)
 
 ## Building
 
-### Using GNU Make
-
-```sh
-# Real hardware build (links -lxrfclk -lxrfdc -lmetal)
-make
-
-# Host mock build (for testing without hardware or cross sysroot)
-make USE_MOCK=1
-
-# Run tests
-make test
-
-# Install to destination (default /usr/local/bin)
-sudo make install
-```
+CMake is the canonical build system. The `Makefile` is a thin convenience
+wrapper that forwards the familiar targets to `cmake`/`ctest` — use whichever
+you prefer.
 
 ### Using CMake
 
@@ -242,8 +230,31 @@ cmake --build build
 # On dev host with mock backends
 cmake -S . -B build -DRFCLI_USE_MOCK_BACKENDS=ON
 cmake --build build
-ctest --test-dir build
+ctest --test-dir build            # runs the selftest + check-command output test
+
+# Install (default prefix /usr/local)
+cmake --install build
 ```
+
+### Using GNU Make (wrapper)
+
+```sh
+# Real hardware build (links -lxrfclk -lxrfdc -lmetal)
+make
+
+# Host mock build (for testing without hardware or cross sysroot)
+make USE_MOCK=1
+
+# Build the mocks and run the test suite
+make test
+
+# Install to destination (default /usr/local/bin)
+sudo make install
+```
+
+The wrapper picks the Ninja generator when it is available and accepts
+`BUILD_DIR`, `PREFIX`, and `GENERATOR` overrides; run `make help` for the
+full list.
 
 This links `-lxrfclk -lxrfdc -lmetal` and expects `xrfclk.h`/`xrfdc.h` on
 the sysroot include path. All three normally come from BSP-provided
@@ -351,7 +362,8 @@ result here alongside an optional human-readable `description`.
 ## Layout
 
 ```
-CMakeLists.txt
+CMakeLists.txt                     canonical build system
+Makefile                           thin convenience wrapper around cmake/ctest
 clocks.json                        example JSON clock preset configuration file
 third_party/
   argparse/argparse.hpp            vendored p-ranav/argparse (MIT, single header)
@@ -386,6 +398,7 @@ mock/
                             ABI-matched, covers every RfdcController method)
 tests/
   selftest.cpp            in-process regression test against both mocks
+  check_output.sh         end-to-end test of the `check` command output
 recipes/
   rfcli_1.0.bb             example Yocto recipe
 ```

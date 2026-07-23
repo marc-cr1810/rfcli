@@ -5,7 +5,10 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-add_compile_options(-include limits)
+# Force-include <limits> ahead of every C++ TU (some libstdc++/reflect-cpp
+# combinations rely on it being visible). C sources (e.g. yyjson.c) must not get
+# this -- <limits> is a C++ header and would fail to resolve for the C compiler.
+add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include limits>")
 
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE RelWithDebInfo)
@@ -59,7 +62,25 @@ if(RFCLI_USE_MOCK_BACKENDS)
     )
     target_include_directories(rfcli_selftest PRIVATE include ${RFL_INCLUDES})
     target_compile_definitions(rfcli_selftest PRIVATE RFCLI_FORCE_FALLBACK_DECLS)
-    add_test(NAME selftest COMMAND rfcli_selftest)
+    # The self-test is built entirely on assert(). Release-style build types
+    # define NDEBUG, which would compile every assertion out and turn the suite
+    # into a no-op, so force NDEBUG back off for this target only.
+    target_compile_options(rfcli_selftest PRIVATE -UNDEBUG)
+    # Both suites load fixture files (rfcli.json, clocks.json) by relative path,
+    # so they must run from the source tree rather than the build directory.
+    add_test(
+        NAME selftest
+        COMMAND rfcli_selftest
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    # End-to-end test of the diagnostic `check` commands: drives the mock CLI
+    # with redirected (non-TTY) stdout and asserts the per-check lines survive.
+    add_test(
+        NAME check-output
+        COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_output.sh $<TARGET_FILE:rfcli>
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    )
 else()
     target_sources(rfcli PRIVATE
         src/rfdc_controller.cpp

@@ -102,6 +102,22 @@ auto test_rfdc() -> void
   }
   auto tile_statuses = rc.get_tile_status();
   assert(tile_statuses.size() == 8);
+  // The `check` command treats TileState 15 as fully operational and PLLState 1
+  // as locked. Keep the mock reporting those exact values for a started tile so
+  // a running tile passes the diagnostic instead of showing as "Incomplete".
+  for (const auto& ts : tile_statuses)
+  {
+    if (ts.type == rfcli::converter_type_e::adc) // all four ADC tiles started above
+    {
+      assert(ts.enabled == true);
+      assert(ts.tile_state == 15);
+      assert(ts.pll_state == 1);
+    }
+    else // DAC tiles were never started
+    {
+      assert(ts.enabled == false);
+    }
+  }
   std::println("rfdc tile lifecycle + pll + diagnostic tile status: OK");
 
   auto mts = rc.run_mts(rfcli::converter_type_e::dac, 0x3, 0);
