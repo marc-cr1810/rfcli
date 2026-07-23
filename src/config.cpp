@@ -3,95 +3,77 @@
 #include <cstdlib>
 #include <expected>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <print>
 #include <rfl/json.hpp>
 #include <sstream>
 #include <stdexcept>
+#include <utility>
 
 namespace rfcli
 {
 
-auto load_config_file(const std::string& path) -> std::expected<app_config_t, std::string>
+auto load_config_file(const std::filesystem::path& path) -> std::expected<app_config_t, std::string>
 {
   std::ifstream in(path);
   if (not in)
   {
-    return std::unexpected("could not open config file: " + path);
+    return std::unexpected(std::format("could not open config file: {}", path.string()));
   }
 
   std::stringstream buffer;
   buffer << in.rdbuf();
-  std::string content = buffer.str();
+  const std::string content = buffer.str();
 
   auto res = rfl::json::read<app_config_t>(content);
   if (not res)
   {
-    return std::unexpected("JSON parse error in " + path + ": " + res.error().what());
+    return std::unexpected(std::format("JSON parse error in {}: {}", path.string(), res.error().what()));
   }
 
   return res.value();
 }
 
-auto load_default_config(const std::optional<std::string>& explicit_path, std::string* resolved_path) -> std::expected<app_config_t, std::string>
+auto load_default_config(const std::optional<std::string>& explicit_path) -> std::expected<loaded_config_t, std::string>
 {
+  namespace fs = std::filesystem;
+
+  const auto load_from = [](const fs::path& p) -> std::expected<loaded_config_t, std::string> {
+    return load_config_file(p).transform([&](app_config_t cfg) {
+      return loaded_config_t{std::move(cfg), p};
+    });
+  };
+
   if (explicit_path and not explicit_path->empty())
   {
-    if (resolved_path)
-    {
-      *resolved_path = *explicit_path;
-    }
-    return load_config_file(*explicit_path);
+    return load_from(*explicit_path);
   }
 
-  if (const char* env_p = std::getenv("RFCLI_CONFIG"))
+  if (const char* env_p = std::getenv("RFCLI_CONFIG"); env_p and fs::exists(env_p))
   {
-    if (std::filesystem::exists(env_p))
-    {
-      if (resolved_path)
-      {
-        *resolved_path = env_p;
-      }
-      return load_config_file(env_p);
-    }
+    return load_from(env_p);
   }
 
-  if (std::filesystem::exists("rfcli.json"))
+  if (fs::exists("rfcli.json"))
   {
-    if (resolved_path)
-    {
-      *resolved_path = "rfcli.json";
-    }
-    return load_config_file("rfcli.json");
+    return load_from("rfcli.json");
   }
 
   if (const char* home = std::getenv("HOME"))
   {
-    std::string user_cfg = std::string(home) + "/.config/rfcli/config.json";
-    if (std::filesystem::exists(user_cfg))
+    if (const fs::path user_cfg = fs::path(home) / ".config" / "rfcli" / "config.json"; fs::exists(user_cfg))
     {
-      if (resolved_path)
-      {
-        *resolved_path = user_cfg;
-      }
-      return load_config_file(user_cfg);
+      return load_from(user_cfg);
     }
   }
 
-  if (std::filesystem::exists("/etc/rfcli/config.json"))
+  if (fs::exists("/etc/rfcli/config.json"))
   {
-    if (resolved_path)
-    {
-      *resolved_path = "/etc/rfcli/config.json";
-    }
-    return load_config_file("/etc/rfcli/config.json");
+    return load_from("/etc/rfcli/config.json");
   }
 
-  if (resolved_path)
-  {
-    *resolved_path = "";
-  }
-  return app_config_t{};
+  return loaded_config_t{}; // nothing found; defaults with empty source_path
 }
 
 auto apply_config(const app_config_t& cfg, clock_controller_t* cc, rfdc_controller_t* rc, bool apply_clocks, bool apply_dc) -> void

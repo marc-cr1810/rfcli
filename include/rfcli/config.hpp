@@ -5,6 +5,7 @@
 #include "rfcli/rfdc_controller.hpp"
 
 #include <expected>
+#include <filesystem>
 #include <map>
 #include <optional>
 #include <string>
@@ -83,12 +84,20 @@ struct app_config_t
   std::optional<dc_config_t> dc;
 };
 
+// A loaded configuration together with the file it came from. An empty
+// source_path means no config file was found and defaults are in effect.
+struct loaded_config_t
+{
+  app_config_t config;
+  std::filesystem::path source_path;
+};
+
 // Loads configuration from a specific JSON file path.
-auto load_config_file(const std::string& path) -> std::expected<app_config_t, std::string>;
+auto load_config_file(const std::filesystem::path& path) -> std::expected<app_config_t, std::string>;
 
 // Resolves and loads configuration according to search hierarchy:
 // explicit_path -> RFCLI_CONFIG env -> ./rfcli.json -> ~/.config/rfcli/config.json -> /etc/rfcli/config.json
-auto load_default_config(const std::optional<std::string>& explicit_path = std::nullopt, std::string* resolved_path = nullptr) -> std::expected<app_config_t, std::string>;
+auto load_default_config(const std::optional<std::string>& explicit_path = std::nullopt) -> std::expected<loaded_config_t, std::string>;
 
 // Applies configuration settings to the provided controllers.
 auto apply_config(const app_config_t& cfg, clock_controller_t* cc = nullptr, rfdc_controller_t* rc = nullptr, bool apply_clocks = true, bool apply_dc = true) -> void;

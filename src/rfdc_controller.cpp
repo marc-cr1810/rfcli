@@ -16,8 +16,7 @@ rfdc_controller_t::rfdc_controller_t(unsigned device_id)
   XRFdc_Config* config_ptr = XRFdc_LookupConfig(static_cast<u16>(device_id));
   if (config_ptr == nullptr)
   {
-    throw rfdc_error_t("XRFdc_LookupConfig(" + std::to_string(device_id) +
-                       ") failed - no RF Data Converter found at that device id");
+    throw rfdc_error_t(std::format("XRFdc_LookupConfig({}) failed - no RF Data Converter found at that device id", device_id));
   }
 
   if (XRFdc_RegisterMetal(&m_impl->inst, static_cast<u16>(device_id), &m_impl->device_ptr) != XRFDC_SUCCESS)

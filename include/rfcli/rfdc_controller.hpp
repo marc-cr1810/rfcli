@@ -3,6 +3,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace rfcli
@@ -137,7 +138,7 @@ public:
 
   // Calibration / signal-integrity
   auto get_nyquist_zone(converter_type_e type, unsigned tile, unsigned block) -> std::string;
-  auto set_nyquist_zone(converter_type_e type, unsigned tile, unsigned block, const std::string& zone) -> void;
+  auto set_nyquist_zone(converter_type_e type, unsigned tile, unsigned block, std::string_view zone) -> void;
 
   auto get_qmc(converter_type_e type, unsigned tile, unsigned block) -> qmc_settings_t;
   auto set_qmc(converter_type_e type, unsigned tile, unsigned block, bool gain_enable, double gain_factor, bool phase_enable, double phase_factor, double offset_factor) -> void;

@@ -17,10 +17,10 @@ auto nyquist_to_string(u32 zone) -> std::string
   {
     return "even";
   }
-  return "zone=" + std::to_string(zone);
+  return std::format("zone={}", zone);
 }
 
-auto nyquist_from_string(const std::string& zone) -> u32
+auto nyquist_from_string(std::string_view zone) -> u32
 {
   if (zone == "odd")
   {
@@ -30,7 +30,7 @@ auto nyquist_from_string(const std::string& zone) -> u32
   {
     return XRFDC_EVEN_NYQUIST_ZONE;
   }
-  throw rfdc_error_t("nyquist zone must be 'odd' or 'even', got '" + zone + "'");
+  throw rfdc_error_t(std::format("nyquist zone must be 'odd' or 'even', got '{}'", zone));
 }
 
 } // namespace
@@ -45,7 +45,7 @@ auto rfdc_controller_t::get_nyquist_zone(converter_type_e type, unsigned tile, u
   return nyquist_to_string(zone);
 }
 
-auto rfdc_controller_t::set_nyquist_zone(converter_type_e type, unsigned tile, unsigned block, const std::string& zone) -> void
+auto rfdc_controller_t::set_nyquist_zone(converter_type_e type, unsigned tile, unsigned block, std::string_view zone) -> void
 {
   if (XRFdc_SetNyquistZone(&m_impl->inst, type_to_xrfdc(type), static_cast<u32>(tile), static_cast<u32>(block), nyquist_from_string(zone)) != XRFDC_SUCCESS)
   {

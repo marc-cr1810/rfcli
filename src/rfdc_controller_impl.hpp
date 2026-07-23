@@ -7,6 +7,7 @@
 #error "the real rfdc_controller_real*.cpp sources require the real xrfdc.h (and libmetal headers) on the include path"
 #endif
 
+#include <format>
 #include <string>
 #include <utility>
 
@@ -60,8 +61,7 @@ inline auto factor_to_code(unsigned factor) -> u32
   case 40:
     return XRFDC_INTERP_DECIM_40X;
   default:
-    throw rfdc_error_t("unsupported factor " + std::to_string(factor) +
-                       " (expected 0 [off], or one of 1/2/3/4/5/6/8/10/12/16/20/24/40)");
+    throw rfdc_error_t(std::format("unsupported factor {} (expected 0 [off], or one of 1/2/3/4/5/6/8/10/12/16/20/24/40)", factor));
   }
 }
 
@@ -96,7 +96,7 @@ inline auto mixer_type_str(u16 mixer_type) -> std::string
   {
     return "fine";
   }
-  return "type=" + std::to_string(mixer_type);
+  return std::format("type={}", mixer_type);
 }
 
 inline auto mixer_mode_str(u16 mode) -> std::string
@@ -113,7 +113,7 @@ inline auto mixer_mode_str(u16 mode) -> std::string
   {
     return "r2c";
   }
-  return "mode=" + std::to_string(mode);
+  return std::format("mode={}", mode);
 }
 
 inline auto coarse_mix_str(u32 val) -> std::string
@@ -134,7 +134,7 @@ inline auto coarse_mix_str(u32 val) -> std::string
   {
     return "-fs/4";
   }
-  return "coarse=" + std::to_string(val);
+  return std::format("coarse={}", val);
 }
 
 } // namespace detail

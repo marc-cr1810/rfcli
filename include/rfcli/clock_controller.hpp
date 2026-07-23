@@ -6,6 +6,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 namespace rfcli
 {
@@ -18,7 +19,7 @@ enum class chip_e
 };
 
 auto chip_name(chip_e c) -> const char*;
-auto chip_from_string(const std::string& s) -> std::optional<chip_e>;
+auto chip_from_string(std::string_view s) -> std::optional<chip_e>;
 
 struct rfclk_error_t : std::runtime_error
 {

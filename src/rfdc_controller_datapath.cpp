@@ -22,7 +22,7 @@ auto fab_div_to_code(unsigned divisor) -> u16
   case 16:
     return XRFDC_FAB_CLK_DIV16;
   default:
-    throw rfdc_error_t("fabric clock divisor must be one of 1/2/4/8/16, got " + std::to_string(divisor));
+    throw rfdc_error_t(std::format("fabric clock divisor must be one of 1/2/4/8/16, got {}", divisor));
   }
 }
 

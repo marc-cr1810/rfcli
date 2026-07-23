@@ -1,5 +1,6 @@
 #include "rfcli/clock_controller.hpp"
 
+#include <format>
 #include <utility>
 
 namespace rfcli
@@ -40,7 +41,7 @@ auto chip_name(chip_e c) -> const char*
   std::unreachable();
 }
 
-auto chip_from_string(const std::string& s) -> std::optional<chip_e>
+auto chip_from_string(std::string_view s) -> std::optional<chip_e>
 {
   if (s == "lmk")
   {
@@ -62,12 +63,12 @@ clock_controller_t::clock_controller_t(unsigned gpio_id)
 {
   if (XRFClk_Init(m_gpio_id) != XST_SUCCESS)
   {
-    throw rfclk_error_t(
-      "XRFClk_Init(" + std::to_string(m_gpio_id) +
-      ") failed - check the GPIO id against your bitstream's "
+    throw rfclk_error_t(std::format(
+      "XRFClk_Init({}) failed - check the GPIO id against your bitstream's "
       "axi_gpio_spi_mux base address (see README.md), and that "
       "/dev/i2c-1 and the i2c2spi bridge device are present and "
-      "this process has permission to open them.");
+      "this process has permission to open them.",
+      m_gpio_id));
   }
 }
 
@@ -88,7 +89,7 @@ auto clock_controller_t::write_raw(chip_e chip, std::uint32_t word) -> void
 {
   if (XRFClk_WriteReg(std::to_underlying(chip), word) != XST_SUCCESS)
   {
-    throw rfclk_error_t(std::string("XRFClk_WriteReg failed for ") + chip_name(chip));
+    throw rfclk_error_t(std::format("XRFClk_WriteReg failed for {}", chip_name(chip)));
   }
 }
 
@@ -97,7 +98,7 @@ auto clock_controller_t::read_raw(chip_e chip, std::uint32_t word) -> std::uint3
   std::uint32_t data = word;
   if (XRFClk_ReadReg(std::to_underlying(chip), &data) != XST_SUCCESS)
   {
-    throw rfclk_error_t(std::string("XRFClk_ReadReg failed for ") + chip_name(chip));
+    throw rfclk_error_t(std::format("XRFClk_ReadReg failed for {}", chip_name(chip)));
   }
   return data;
 }
@@ -106,7 +107,7 @@ auto clock_controller_t::set_one(chip_e chip, unsigned config_id) -> void
 {
   if (XRFClk_SetConfigOnOneChipFromConfigId(std::to_underlying(chip), config_id) != XST_SUCCESS)
   {
-    throw rfclk_error_t("failed to set config " + std::to_string(config_id) + " on " + chip_name(chip));
+    throw rfclk_error_t(std::format("failed to set config {} on {}", config_id, chip_name(chip)));
   }
 }
 
@@ -114,8 +115,8 @@ auto clock_controller_t::set_all(unsigned lmk_config_id, unsigned lmx1_config_id
 {
   if (XRFClk_SetConfigOnAllChipsFromConfigId(lmk_config_id, lmx1_config_id, lmx2_config_id) != XST_SUCCESS)
   {
-    throw rfclk_error_t("failed to set config on all chips (lmk=" + std::to_string(lmk_config_id) +
-                        " lmx1=" + std::to_string(lmx1_config_id) + " lmx2=" + std::to_string(lmx2_config_id) + ")");
+    throw rfclk_error_t(std::format("failed to set config on all chips (lmk={} lmx1={} lmx2={})",
+                                    lmk_config_id, lmx1_config_id, lmx2_config_id));
   }
 }
 

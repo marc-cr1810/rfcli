@@ -1,7 +1,9 @@
 #include "rfcli/rfdc_controller.hpp"
 
 #include <array>
+#include <format>
 #include <print>
+#include <string>
 #include <utility>
 
 namespace rfcli
@@ -258,13 +260,13 @@ auto rfdc_controller_t::get_nyquist_zone(converter_type_e type, unsigned tile, u
   return m_impl->channels[type_idx(type)][tile][block].nyquist_zone;
 }
 
-auto rfdc_controller_t::set_nyquist_zone(converter_type_e type, unsigned tile, unsigned block, const std::string& zone) -> void
+auto rfdc_controller_t::set_nyquist_zone(converter_type_e type, unsigned tile, unsigned block, std::string_view zone) -> void
 {
   if (zone != "odd" and zone != "even")
   {
-    throw rfdc_error_t("nyquist zone must be 'odd' or 'even', got '" + zone + "'");
+    throw rfdc_error_t(std::format("nyquist zone must be 'odd' or 'even', got '{}'", zone));
   }
-  m_impl->channels[type_idx(type)][tile][block].nyquist_zone = zone;
+  m_impl->channels[type_idx(type)][tile][block].nyquist_zone = std::string(zone);
 }
 
 auto rfdc_controller_t::get_qmc(converter_type_e type, unsigned tile, unsigned block) -> qmc_settings_t

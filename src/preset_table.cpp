@@ -2,9 +2,12 @@
 
 #include <algorithm>
 #include <expected>
+#include <filesystem>
+#include <format>
 #include <fstream>
 #include <map>
 #include <optional>
+#include <ranges>
 #include <rfl/json.hpp>
 #include <sstream>
 
@@ -29,12 +32,12 @@ struct json_config_t
 namespace rfcli
 {
 
-auto load_presets(const std::string& path) -> std::expected<std::vector<clock_preset_t>, std::string>
+auto load_presets(const std::filesystem::path& path) -> std::expected<std::vector<clock_preset_t>, std::string>
 {
   std::ifstream in(path);
   if (not in)
   {
-    return std::unexpected("could not open preset file: " + path);
+    return std::unexpected(std::format("could not open preset file: {}", path.string()));
   }
 
   std::stringstream buffer;
@@ -57,26 +60,20 @@ auto load_presets(const std::string& path) -> std::expected<std::vector<clock_pr
     }
     else
     {
-      return std::unexpected("JSON parse error in " + path + ": " + res_config.error().what());
+      return std::unexpected(std::format("JSON parse error in {}: {}", path.string(), res_config.error().what()));
     }
   }
 
-  std::vector<clock_preset_t> presets;
-  for (const auto& [name, p] : preset_map)
-  {
-    std::string desc = p.description.value_or("");
-    presets.push_back({name, p.lmk_index, p.lmx1_index, p.lmx2_index, desc});
-  }
-
-  return presets;
+  return preset_map | std::views::transform([](const auto& entry) {
+           const auto& [name, p] = entry;
+           return clock_preset_t{name, p.lmk_index, p.lmx1_index, p.lmx2_index, p.description.value_or("")};
+         }) |
+         std::ranges::to<std::vector>();
 }
 
-auto find_preset(const std::vector<clock_preset_t>& presets, const std::string& name) -> std::optional<clock_preset_t>
+auto find_preset(const std::vector<clock_preset_t>& presets, std::string_view name) -> std::optional<clock_preset_t>
 {
-  auto it = std::find_if(presets.begin(), presets.end(), [&](const clock_preset_t& p) {
-    return p.name == name;
-  });
-
+  auto it = std::ranges::find(presets, name, &clock_preset_t::name);
   if (it != presets.end())
   {
     return *it;

@@ -19,27 +19,31 @@ option(RFCLI_USE_MOCK_BACKENDS
 libraries, for host-side development/testing without RFSoC hardware."
     OFF)
 
-set(RFL_SRCS
+# Bundled dependencies (reflect-cpp + its yyjson, and the header-only argparse)
+# are compiled into their own target with warnings disabled, and their headers
+# are exposed to consumers as SYSTEM includes. This keeps -Wall -Wextra applied
+# to our own code while third-party template instantiations stay silent.
+add_library(thirdparty STATIC
     third_party/reflect_cpp/src/reflectcpp.cpp
     third_party/reflect_cpp/src/reflectcpp_json.cpp
     third_party/reflect_cpp/src/yyjson.c
 )
-
-set(RFL_INCLUDES
+target_include_directories(thirdparty SYSTEM PUBLIC
     third_party
     third_party/argparse/include
     third_party/reflect_cpp/include
     third_party/reflect_cpp/include/rfl/thirdparty
 )
+target_compile_options(thirdparty PRIVATE -w)
 
 add_executable(rfcli
     src/main.cpp
     src/clock_controller.cpp
     src/preset_table.cpp
     src/config.cpp
-    ${RFL_SRCS}
 )
-target_include_directories(rfcli PRIVATE include ${RFL_INCLUDES})
+target_include_directories(rfcli PRIVATE include)
+target_link_libraries(rfcli PRIVATE thirdparty)
 target_compile_options(rfcli PRIVATE -Wall -Wextra)
 
 if(RFCLI_USE_MOCK_BACKENDS)
@@ -56,11 +60,11 @@ if(RFCLI_USE_MOCK_BACKENDS)
         src/clock_controller.cpp
         src/preset_table.cpp
         src/config.cpp
-        ${RFL_SRCS}
         mock/mock_xrfclk.cpp
         mock/mock_rfdc_controller.cpp
     )
-    target_include_directories(rfcli_selftest PRIVATE include ${RFL_INCLUDES})
+    target_include_directories(rfcli_selftest PRIVATE include)
+    target_link_libraries(rfcli_selftest PRIVATE thirdparty)
     target_compile_definitions(rfcli_selftest PRIVATE RFCLI_FORCE_FALLBACK_DECLS)
     # The self-test is built entirely on assert(). Release-style build types
     # define NDEBUG, which would compile every assertion out and turn the suite

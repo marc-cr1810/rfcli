@@ -15,10 +15,10 @@
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
-#include <iostream>
 #include <memory>
 #include <optional>
 #include <print>
+#include <ranges>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -91,6 +91,21 @@ auto json_escape(const std::string& s) -> std::string
   return o.str();
 }
 
+// Prints the body of a pretty-printed JSON array: calls emit(element) for each
+// item (emit should print the element's text with no trailing separator or
+// newline), appends a "," after every item except the last, and terminates
+// each item with a newline.
+template <std::ranges::sized_range R, typename Emit>
+auto println_comma_separated(const R& items, Emit emit) -> void
+{
+  const auto count = std::ssize(items);
+  for (auto&& [i, item] : std::views::enumerate(items))
+  {
+    emit(item);
+    std::println("{}", i + 1 < count ? "," : "");
+  }
+}
+
 std::vector<std::unique_ptr<argparse::ArgumentParser>> g_parsers;
 
 auto make_parser(const std::string& name) -> argparse::ArgumentParser&
@@ -125,8 +140,8 @@ auto command_aliases() -> const std::unordered_map<std::string, std::string>&
 [[noreturn]] auto fail(const std::string& message) -> void
 {
   color_t clr{use_color()};
-  std::cerr << clr.bold_red() << "error: " << clr.reset() << message << "\n"
-            << "Run 'rfcli --help' for usage.\n";
+  std::println(stderr, "{}error: {}{}", clr.bold_red(), clr.reset(), message);
+  std::println(stderr, "Run 'rfcli --help' for usage.");
   std::exit(2);
 }
 
@@ -167,7 +182,7 @@ auto frequency_token_to_mhz(const std::string& token) -> std::optional<std::stri
   };
 
   std::string lower = token;
-  std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+  std::ranges::transform(lower, lower.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 
   for (const auto& u : units)
   {
@@ -237,9 +252,9 @@ auto print_mts_result(const rfcli::mts_result_t& r, unsigned tiles_mask, bool js
     std::println("  \"ok\": {},", r.ok ? "true" : "false");
     std::println("  \"raw_status\": {},", r.raw_status);
     std::print("  \"flag_names\": [");
-    for (std::size_t i = 0; i < r.flag_names.size(); ++i)
+    for (auto [i, name] : std::views::enumerate(r.flag_names))
     {
-      std::print("{}\"{}\"", i > 0 ? ", " : "", json_escape(r.flag_names[i]));
+      std::print("{}\"{}\"", i > 0 ? ", " : "", json_escape(name));
     }
     std::println("],");
     std::println("  \"tiles\": [");
@@ -582,17 +597,14 @@ auto run_diagnostic_checks(color_t clr, bool check_sys, bool check_clk, bool che
     std::println("    \"failed\": {}", summary.failed);
     std::println("  }},");
     std::println("  \"checks\": [");
-    for (std::size_t i = 0; i < records.size(); ++i)
-    {
-      const auto& r = records[i];
+    println_comma_separated(records, [&](const auto& r) {
       const char* status_str = (r.status == 0) ? "PASS" : (r.status == 1) ? "WARN" : (r.status == 2) ? "FAIL" : "INFO";
-      std::println("    {{\"category\": \"{}\", \"item\": \"{}\", \"status\": \"{}\", \"detail\": \"{}\"}}{}",
-                   json_escape(r.category),
-                   json_escape(r.item),
-                   status_str,
-                   json_escape(r.detail),
-                   i + 1 < records.size() ? "," : "");
-    }
+      std::print("    {{\"category\": \"{}\", \"item\": \"{}\", \"status\": \"{}\", \"detail\": \"{}\"}}",
+                 json_escape(r.category),
+                 json_escape(r.item),
+                 status_str,
+                 json_escape(r.detail));
+    });
     std::println("  ]");
     std::println("}}");
   }
@@ -619,32 +631,32 @@ int main(int argc, char** argv)
   std::vector<std::string> args;
   args.reserve(raw_args.size());
 
-  for (std::size_t i = 0; i < raw_args.size(); ++i)
+  for (const auto& arg : raw_args)
   {
-    if (raw_args[i] == "--json" or raw_args[i] == "-j")
+    if (arg == "--json" or arg == "-j")
     {
       json_output = true;
       continue;
     }
-    if (raw_args[i] == "--no-color")
+    if (arg == "--no-color")
     {
       force_no_color = true;
       continue;
     }
 
-    auto it = command_aliases().find(raw_args[i]);
+    auto it = command_aliases().find(arg);
     if (it != command_aliases().end())
     {
       args.push_back(it->second);
       continue;
     }
-    if (auto rewritten = frequency_token_to_mhz(raw_args[i]))
+    if (auto rewritten = frequency_token_to_mhz(arg))
     {
       args.push_back(*rewritten);
     }
     else
     {
-      args.push_back(raw_args[i]);
+      args.push_back(arg);
     }
   }
 
@@ -874,19 +886,18 @@ int main(int argc, char** argv)
     fail(e.what());
   }
 
-  std::string resolved_config_path;
   std::optional<std::string> explicit_cfg;
   if (program.is_used("--config"))
   {
     explicit_cfg = program.get<std::string>("--config");
   }
-  rfcli::app_config_t cfg;
-  auto cfg_res = rfcli::load_default_config(explicit_cfg, &resolved_config_path);
+  auto cfg_res = rfcli::load_default_config(explicit_cfg);
   if (not cfg_res)
   {
     fail("failed to load configuration: " + cfg_res.error());
   }
-  cfg = std::move(*cfg_res);
+  rfcli::app_config_t cfg = std::move(cfg_res->config);
+  const std::string resolved_config_path = cfg_res->source_path.string();
 
   auto get_gpio_id = [&]() -> unsigned {
     if (clock_p.is_used("--gpio"))
@@ -1030,7 +1041,7 @@ int main(int argc, char** argv)
             for (const auto& t : cfg.dc->tiles)
             {
               std::string type_upper = t.type;
-              std::transform(type_upper.begin(), type_upper.end(), type_upper.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+              std::ranges::transform(type_upper, type_upper.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
               const char* tile_color = (t.type == "adc") ? clr.bold_green() : clr.bold_magenta();
               if (t.description)
               {
@@ -1187,17 +1198,15 @@ int main(int argc, char** argv)
           if (json_output)
           {
             std::println("[");
-            for (std::size_t i = 0; i < presets.size(); ++i)
-            {
-              const auto& p = presets[i];
+            println_comma_separated(presets, [&](const auto& p) {
               std::println("  {{");
               std::println("    \"name\": \"{}\",", json_escape(p.name));
               std::println("    \"lmk\": {},", p.lmk_id);
               std::println("    \"lmx1\": {},", p.lmx1_id);
               std::println("    \"lmx2\": {},", p.lmx2_id);
               std::println("    \"description\": \"{}\"", json_escape(p.description));
-              std::println("  }}{}", i + 1 < presets.size() ? "," : "");
-            }
+              std::print("  }}");
+            });
             std::println("]");
           }
           else
@@ -1299,15 +1308,12 @@ int main(int argc, char** argv)
           std::println("    \"dac_total\": {}", dac_total);
           std::println("  }},");
           std::println("  \"channels\": [");
-          for (std::size_t i = 0; i < channels.size(); ++i)
-          {
-            const auto& c = channels[i];
-            std::println("    {{\"type\": \"{}\", \"tile\": {}, \"block\": {}, \"enabled\": {}}}{}",
-                         c.type == converter_type_e::adc ? "adc" : "dac",
-                         c.tile, c.block,
-                         c.enabled ? "true" : "false",
-                         i + 1 < channels.size() ? "," : "");
-          }
+          println_comma_separated(channels, [&](const auto& c) {
+            std::print("    {{\"type\": \"{}\", \"tile\": {}, \"block\": {}, \"enabled\": {}}}",
+                       c.type == converter_type_e::adc ? "adc" : "dac",
+                       c.tile, c.block,
+                       c.enabled ? "true" : "false");
+          });
           std::println("  ]");
           std::println("}}");
         }
@@ -1338,9 +1344,7 @@ int main(int argc, char** argv)
         if (json_output)
         {
           std::println("[");
-          for (std::size_t i = 0; i < statuses.size(); ++i)
-          {
-            const auto& t = statuses[i];
+          println_comma_separated(statuses, [&](const auto& t) {
             std::println("  {{");
             std::println("    \"type\": \"{}\",", t.type == converter_type_e::adc ? "adc" : "dac");
             std::println("    \"tile\": {},", t.tile);
@@ -1350,8 +1354,8 @@ int main(int argc, char** argv)
             std::println("    \"power_up_state\": {},", t.power_up_state);
             std::println("    \"pll_state\": {},", t.pll_state);
             std::println("    \"pll_locked\": {}", t.pll_state == 1 ? "true" : "false");
-            std::println("  }}{}", i + 1 < statuses.size() ? "," : "");
-          }
+            std::print("  }}");
+          });
           std::println("]");
         }
         else
@@ -1828,17 +1832,17 @@ int main(int argc, char** argv)
   }
   catch (const rfcli::rfclk_error_t& e)
   {
-    std::println(std::cerr, "error: {}", e.what());
+    std::println(stderr, "error: {}", e.what());
     return 1;
   }
   catch (const rfcli::rfdc_error_t& e)
   {
-    std::println(std::cerr, "error: {}", e.what());
+    std::println(stderr, "error: {}", e.what());
     return 1;
   }
   catch (const std::exception& e)
   {
-    std::println(std::cerr, "error: {}", e.what());
+    std::println(stderr, "error: {}", e.what());
     return 1;
   }
 
